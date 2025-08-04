@@ -70,4 +70,26 @@
             android:padding="8dp"/>
     </LinearLayout>
 
+
+    <LinearLayout
+        android:id="@+id/min_infinity"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        tools:ignore="UseCompoundDrawables">
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/timer_icon"
+            app:tint="@color/cool_pink"
+            android:layout_margin="8dp"
+            android:contentDescription="@string/min_30" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:text="@string/min_infinity"
+            android:textSize="18sp"
+            android:textColor="@color/black"
+            android:padding="8dp"/>
+    </LinearLayout>
+
 </LinearLayout>

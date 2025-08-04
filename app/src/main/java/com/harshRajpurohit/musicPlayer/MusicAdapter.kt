@@ -67,7 +67,7 @@ private val selectionActivity: Boolean = false)
                         PlayerActivity.musicListPA = ArrayList()
                         PlayerActivity.musicListPA.addAll(PlayNext.playNextList)
                     }catch (e: Exception){
-                        Snackbar.make(context, holder.root,"Play A Song First!!", 3000).show()
+                        Snackbar.make(context, holder.root,"Toque uma música primeiro", 3000).show()
                     }
                     dialog.dismiss()
                 }

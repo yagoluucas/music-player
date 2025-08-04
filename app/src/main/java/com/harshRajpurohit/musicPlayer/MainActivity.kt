@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -105,11 +106,11 @@ class MainActivity : AppCompatActivity() {
                 R.id.navExit -> {
                     val builder = MaterialAlertDialogBuilder(this)
                     builder.setTitle("Exit")
-                        .setMessage("Do you want to close app?")
-                        .setPositiveButton("Yes"){ _, _ ->
+                        .setMessage("Você quer fechar o app ?")
+                        .setPositiveButton("Sim"){ _, _ ->
                             exitApplication()
                         }
-                        .setNegativeButton("No"){dialog, _ ->
+                        .setNegativeButton("Não"){dialog, _ ->
                             dialog.dismiss()
                         }
                     val customDialog = builder.create()
@@ -169,7 +170,7 @@ class MainActivity : AppCompatActivity() {
         binding.musicRV.layoutManager = LinearLayoutManager(this@MainActivity)
         musicAdapter = MusicAdapter(this@MainActivity, MusicListMA)
         binding.musicRV.adapter = musicAdapter
-        binding.totalSongs.text  = "Total Songs : "+musicAdapter.itemCount
+        binding.totalSongs.text  = "Total de músicas: "+musicAdapter.itemCount
 
         //for refreshing layout on swipe from top
         binding.refreshLayout.setOnRefreshListener {
@@ -185,7 +186,8 @@ class MainActivity : AppCompatActivity() {
         val tempList = ArrayList<Music>()
 
         // Filter Only Music or Audio Files
-        val selection = MediaStore.Audio.Media.IS_MUSIC + " != 0 AND " + MediaStore.Audio.Media.MIME_TYPE + " LIKE 'audio/%'"
+        val selection = MediaStore.Audio.Media.IS_MUSIC + " != 0 AND " +
+                MediaStore.Audio.Media.MIME_TYPE + " LIKE 'audio/%'"
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.TITLE,
@@ -214,7 +216,7 @@ class MainActivity : AppCompatActivity() {
                     val artUriC = Uri.withAppendedPath(uri, albumIdC).toString()
 
                     // Only add the music file if the duration is greater than 0
-                    if (durationC > 0) {
+                    if (durationC > 0 && !pathC.lowercase().contains("whatsapp")) {
                         val music = Music(
                             id = idC,
                             title = titleC,

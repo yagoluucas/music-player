@@ -44,6 +44,7 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
         var min15: Boolean = false
         var min30: Boolean = false
         var min60: Boolean = false
+        var minInfity: Boolean = false
         var nowPlayingId: String = ""
         var isFavourite: Boolean = false
         var fIndex: Int = -1
@@ -127,19 +128,20 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
         }catch (e: Exception){Toast.makeText(this,  "Equalizer Feature not Supported!!", Toast.LENGTH_SHORT).show()}
         }
         binding.timerBtnPA.setOnClickListener {
-            val timer = min15 || min30 || min60
+            val timer = min15 || min30 || min60 || minInfity
             if(!timer) showBottomSheetDialog()
             else {
                 val builder = MaterialAlertDialogBuilder(this)
                 builder.setTitle("Stop Timer")
-                    .setMessage("Do you want to stop timer?")
-                    .setPositiveButton("Yes"){ _, _ ->
+                    .setMessage("Quer parar o timer ?")
+                    .setPositiveButton("Sim"){ _, _ ->
                         min15 = false
                         min30 = false
                         min60 = false
+                        minInfity = false
                         binding.timerBtnPA.setColorFilter(ContextCompat.getColor(this, R.color.cool_pink))
                     }
-                    .setNegativeButton("No"){dialog, _ ->
+                    .setNegativeButton("Não"){dialog, _ ->
                         dialog.dismiss()
                     }
                     val customDialog = builder.create()
@@ -253,9 +255,8 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
         musicService!!.mediaPlayer!!.pause()
         binding.playPauseBtnPA.setIconResource(R.drawable.play_icon)
         musicService!!.showNotification(R.drawable.play_icon)
-
-
     }
+
     private fun prevNextSong(increment: Boolean){
         if(increment)
         {
@@ -315,7 +316,7 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
         dialog.setContentView(R.layout.bottom_sheet_dialog)
         dialog.show()
         dialog.findViewById<LinearLayout>(R.id.min_15)?.setOnClickListener {
-            Toast.makeText(baseContext,  "Music will stop after 15 minutes", Toast.LENGTH_SHORT).show()
+            showDialogRepetMusic("Música será pausada após 15 minutos")
             binding.timerBtnPA.setColorFilter(ContextCompat.getColor(this, R.color.purple_500))
             min15 = true
             Thread{Thread.sleep((15 * 60000).toLong())
@@ -323,7 +324,7 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
             dialog.dismiss()
         }
         dialog.findViewById<LinearLayout>(R.id.min_30)?.setOnClickListener {
-            Toast.makeText(baseContext,  "Music will stop after 30 minutes", Toast.LENGTH_SHORT).show()
+            showDialogRepetMusic("Música será pausada após 30 minutos")
             binding.timerBtnPA.setColorFilter(ContextCompat.getColor(this, R.color.purple_500))
             min30 = true
             Thread{Thread.sleep((30 * 60000).toLong())
@@ -331,11 +332,23 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
             dialog.dismiss()
         }
         dialog.findViewById<LinearLayout>(R.id.min_60)?.setOnClickListener {
-            Toast.makeText(baseContext,  "Music will stop after 60 minutes", Toast.LENGTH_SHORT).show()
+            showDialogRepetMusic("Música será pausada após 60 minutos")
             binding.timerBtnPA.setColorFilter(ContextCompat.getColor(this, R.color.purple_500))
             min60 = true
             Thread{Thread.sleep((60 * 60000).toLong())
-                if(min60) exitApplication()}.start()
+                if(min60) exitApplication()
+            }.start()
+            dialog.dismiss()
+        }
+        dialog.findViewById<LinearLayout>(R.id.min_infinity)?.setOnClickListener {
+            if (minInfity) {
+                showDialogRepetMusic("Reprodução pausada")
+                exitApplication()
+            } else {
+                showDialogRepetMusic("Reproduzindo até o cancelamento")
+                binding.timerBtnPA.setColorFilter(ContextCompat.getColor(this, R.color.purple_500))
+                minInfity = true
+            }
             dialog.dismiss()
         }
     }
@@ -371,5 +384,9 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
         if(shuffle) musicListPA.shuffle()
         setLayout()
         if(!playNext) PlayNext.playNextList = ArrayList()
+    }
+
+    private fun showDialogRepetMusic(text: String) {
+        Toast.makeText(baseContext,  text, Toast.LENGTH_SHORT).show()
     }
 }
