@@ -1,3 +1,5 @@
+import com.android.build.api.dsl.Packaging
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.jetbrains.kotlin.android)
@@ -9,14 +11,27 @@ android {
 
     defaultConfig {
         applicationId = "com.harshRajpurohit.musicPlayer"
-        minSdk = 21
+        minSdk = 24
         targetSdk = 34
         versionCode = 11
         versionName = "2.0.1"
 
         // For showing build version name
         buildConfigField("String", "VERSION_NAME", "\"$versionName\"")
+
+        // ADICIONE ESTA CONFIGURAÇÃO
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+        }
     }
+
+    // OU se usar packaging (versões mais novas do AGP)
+    packaging {
+        jniLibs {
+            pickFirsts += listOf("**/libc++_shared.so", "**/libjsc.so")
+        }
+    }
+
 
     buildTypes {
         release {
@@ -66,4 +81,8 @@ dependencies {
     // Vertical Seekbar
     implementation(libs.verticalseekbar)
 
+    implementation("io.github.junkfood02.youtubedl-android:library:0.17.4")
+    // opcional:
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.17.4")
+    implementation("io.github.junkfood02.youtubedl-android:aria2c:0.17.4")
 }
