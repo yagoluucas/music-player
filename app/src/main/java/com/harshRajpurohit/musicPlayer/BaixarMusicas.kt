@@ -1,6 +1,7 @@
 package com.harshRajpurohit.musicPlayer
 
 import android.content.Intent
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -73,6 +74,18 @@ class BaixarMusicas : AppCompatActivity() {
                 request.addOption("--extract-audio")
                 request.addOption("--audio-format", "mp3")
                 request.addOption("--audio-quality", "0") // Melhor qualidade
+
+                // ADICIONE ESTAS OPÇÕES PARA RESOLVER ENCODING
+                request.addOption("--encoding", "utf-8")               // Forçar UTF-8
+                request.addOption("--restrict-filenames")             // Usar apenas caracteres ASCII
+
+                // Thumbnail e metadados
+                request.addOption("--write-thumbnail")
+                request.addOption("--embed-thumbnail")
+                request.addOption("--convert-thumbnails", "jpg")
+                request.addOption("--add-metadata")
+
+                // Nome de arquivo com caracteres seguros
                 request.addOption("-o", "${downloadDir.absolutePath}/%(title)s.%(ext)s")
 
                 // Executar download com callback de progresso
@@ -81,12 +94,12 @@ class BaixarMusicas : AppCompatActivity() {
                 // Download concluído
                 runOnUiThread {
                     notifyMediaStore(downloadDir)
-                    Toast.makeText(this@BaixarMusicas, "Música baixada em: ${downloadDir.absolutePath}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@BaixarMusicas, "Música baixada!", Toast.LENGTH_LONG).show()
                 }
 
             } catch (e: YoutubeDLException) {
                 runOnUiThread {
-                    Toast.makeText(this@BaixarMusicas, "Erro ao baixar: ${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@BaixarMusicas, "Erro ao baixar", Toast.LENGTH_LONG).show()
                     Log.d("Erro", "Erro ao baixar: ${e.message}")
                 }
             }
@@ -114,4 +127,5 @@ class BaixarMusicas : AppCompatActivity() {
             }
         }
     }
+
 }

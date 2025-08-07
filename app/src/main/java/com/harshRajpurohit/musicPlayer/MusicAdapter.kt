@@ -1,8 +1,12 @@
 package com.harshRajpurohit.musicPlayer
 
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.text.SpannableStringBuilder
 import android.text.format.DateUtils
@@ -20,6 +24,8 @@ import com.harshRajpurohit.musicPlayer.MusicAdapter.MyHolder
 import com.harshRajpurohit.musicPlayer.databinding.DetailsViewBinding
 import com.harshRajpurohit.musicPlayer.databinding.MoreFeaturesBinding
 import com.harshRajpurohit.musicPlayer.databinding.MusicViewBinding
+import java.io.File
+import androidx.core.graphics.drawable.toDrawable
 
 class MusicAdapter(private val context: Context, private var musicList: ArrayList<Music>, private val playlistDetails: Boolean = false,
 private val selectionActivity: Boolean = false)
@@ -41,9 +47,14 @@ private val selectionActivity: Boolean = false)
         holder.title.text = musicList[position].title
         holder.album.text = musicList[position].album
         holder.duration.text = formatDuration(musicList[position].duration)
+        val artUri = musicList[position].artUri
         Glide.with(context)
-            .load(musicList[position].artUri)
+            .load(artUri)
             .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop())
+            .error(
+                // fallback: se Glide falhar, mostra o bitmap embutido (ou icone padrão se também não achar)
+                getEmbeddedArt(musicList[position].path)?.toDrawable(context.resources)
+            )
             .into(holder.image)
 
         //for play next feature
@@ -154,5 +165,18 @@ private val selectionActivity: Boolean = false)
         musicList = ArrayList()
         musicList = PlaylistActivity.musicPlaylist.ref[PlaylistDetails.currentPlaylistPos].playlist
         notifyDataSetChanged()
+    }
+
+    fun getEmbeddedArt(path: String): Bitmap? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(path)
+            val art = retriever.embeddedPicture
+            if (art != null) BitmapFactory.decodeByteArray(art, 0, art.size) else null
+        } catch (e: Exception) {
+            null
+        } finally {
+            retriever.release()
+        }
     }
 }
