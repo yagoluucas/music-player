@@ -31,6 +31,8 @@ class MusicAdapter(private val context: Context, private var musicList: ArrayLis
 private val selectionActivity: Boolean = false)
     : RecyclerView.Adapter<MyHolder>() {
 
+    private final val utils: Utils = Utils()
+
     class MyHolder(binding: MusicViewBinding) : RecyclerView.ViewHolder(binding.root) {
         val title = binding.songNameMV
         val album = binding.songAlbumMV
@@ -53,7 +55,7 @@ private val selectionActivity: Boolean = false)
             .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop())
             .error(
                 // fallback: se Glide falhar, mostra o bitmap embutido (ou icone padrão se também não achar)
-                getEmbeddedArt(musicList[position].path)?.toDrawable(context.resources)
+                utils.getEmbeddedArt(musicList[position].path)?.toDrawable(context.resources)
             )
             .into(holder.image)
 
@@ -165,18 +167,5 @@ private val selectionActivity: Boolean = false)
         musicList = ArrayList()
         musicList = PlaylistActivity.musicPlaylist.ref[PlaylistDetails.currentPlaylistPos].playlist
         notifyDataSetChanged()
-    }
-
-    fun getEmbeddedArt(path: String): Bitmap? {
-        val retriever = MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(path)
-            val art = retriever.embeddedPicture
-            if (art != null) BitmapFactory.decodeByteArray(art, 0, art.size) else null
-        } catch (e: Exception) {
-            null
-        } finally {
-            retriever.release()
-        }
     }
 }

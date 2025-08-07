@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.MediaMetadataRetriever
+import android.util.Log
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.color.MaterialColors
 import java.io.File
@@ -41,6 +42,7 @@ fun formatDuration(duration: Long): String {
 
 fun getImgArt(path: String): ByteArray? {
     val retriever = MediaMetadataRetriever()
+    Log.v("Path", path)
     retriever.setDataSource(path)
     return retriever.embeddedPicture
 }
