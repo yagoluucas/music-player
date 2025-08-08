@@ -94,7 +94,6 @@ class MainActivity : AppCompatActivity() {
             intent.putExtra("index", 0)
             intent.putExtra("class", "MainActivity")
             startActivity(intent)
-            Log.v("Aqui", "Está tocando a Main")
         }
         binding.favouriteBtn.setOnClickListener {
             startActivity(Intent(this@MainActivity, FavouriteActivity::class.java))
@@ -225,7 +224,7 @@ class MainActivity : AppCompatActivity() {
 
                     // Only add the music file if the duration is greater than 0
                     if (durationC > 0 && !pathC.lowercase().contains("whatsapp")) {
-
+                        Log.v("Nome da música", titleC)
                         val music = Music(
                             id = idC,
                             title = titleC,

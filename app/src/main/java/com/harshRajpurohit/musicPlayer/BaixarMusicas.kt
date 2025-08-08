@@ -1,12 +1,13 @@
 package com.harshRajpurohit.musicPlayer
 
 import android.content.Intent
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.util.Log
+import android.view.View
 import android.widget.Button
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -21,22 +22,26 @@ import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
-
 class BaixarMusicas : AppCompatActivity() {
+
+    private lateinit var progressBar: ProgressBar
+    private lateinit var botaoBaixarMusicas: Button
+    private lateinit var urlLinkMusicaYoutTube: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_baixar_musicas)
+        progressBar = findViewById<ProgressBar>(R.id.progressBar)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
 
-        // Adiciona o Fragment da Bottom Navigation
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
                 .replace(R.id.bottom_nav_container, BottomNavigation())
@@ -45,60 +50,58 @@ class BaixarMusicas : AppCompatActivity() {
 
         initYoutubeDL()
 
-        val urlLinkMusicaYoutTube: TextView = findViewById(R.id.TextoLinkDaMusica)
-        val botaoBaixarMusicas: Button = findViewById(R.id.BotaoBaixarMusica)
+        urlLinkMusicaYoutTube = findViewById(R.id.TextoLinkDaMusica)
+        botaoBaixarMusicas = findViewById(R.id.BotaoBaixarMusica)
 
         botaoBaixarMusicas.setOnClickListener {
-            baixarMusicaDoYoutube(urlLinkMusicaYoutTube.text.toString())
+            if (urlLinkMusicaYoutTube.text.length >= 1) {
+                baixarMusicaDoYoutube(urlLinkMusicaYoutTube.text.toString())
+            } else {
+                Toast.makeText(this, "Coloque o link de um vídeo do Youtube", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
     private fun baixarMusicaDoYoutube(urlVideo: String) {
-
-        // Executa em background thread
         CoroutineScope(Dispatchers.IO).launch {
+            runOnUiThread {
+                progressBar.visibility = View.VISIBLE
+                botaoBaixarMusicas.text = "Aguarde..."
+            }
             try {
-
-                // Diretório onde será salva a música
                 val downloadDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "MinhasMusicas")
-
                 if (!downloadDir.exists()) {
                     downloadDir.mkdirs()
                 }
 
-                // Criar request do YoutubeDL
-                val request = YoutubeDLRequest(urlVideo)
+                withContext(Dispatchers.Main) {
 
-                // Opções para baixar apenas áudio em melhor qualidade
+                }
+
+                val request = YoutubeDLRequest(urlVideo)
                 request.addOption("-f", "bestaudio/best")
                 request.addOption("--extract-audio")
-                request.addOption("--audio-format", "mp3")
-                request.addOption("--audio-quality", "0") // Melhor qualidade
-
-                // ADICIONE ESTAS OPÇÕES PARA RESOLVER ENCODING
-                request.addOption("--encoding", "utf-8")               // Forçar UTF-8
-                request.addOption("--restrict-filenames")             // Usar apenas caracteres ASCII
-
-                // Thumbnail e metadados
+                request.addOption("--audio-format", "m4a")
+                request.addOption("--audio-quality", "0")
                 request.addOption("--write-thumbnail")
                 request.addOption("--embed-thumbnail")
                 request.addOption("--convert-thumbnails", "jpg")
                 request.addOption("--add-metadata")
-
-                // Nome de arquivo com caracteres seguros
                 request.addOption("-o", "${downloadDir.absolutePath}/%(title)s.%(ext)s")
 
-                // Executar download com callback de progresso
                 getInstance().execute(request)
 
-                // Download concluído
                 runOnUiThread {
+                    botaoBaixarMusicas.text = "Baixar"
+                    urlLinkMusicaYoutTube.text = ""
+                    progressBar.visibility = View.GONE
                     notifyMediaStore(downloadDir)
-                    Toast.makeText(this@BaixarMusicas, "Música baixada!", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@BaixarMusicas, "Música baixada com sucesso!", Toast.LENGTH_LONG).show()
                 }
 
             } catch (e: YoutubeDLException) {
                 runOnUiThread {
+                    progressBar.visibility = View.GONE
                     Toast.makeText(this@BaixarMusicas, "Erro ao baixar", Toast.LENGTH_LONG).show()
                     Log.d("Erro", "Erro ao baixar: ${e.message}")
                 }
@@ -118,7 +121,6 @@ class BaixarMusicas : AppCompatActivity() {
     }
 
     private fun notifyMediaStore(directory: File) {
-        // Notificar o MediaStore para indexar os novos arquivos
         directory.listFiles()?.forEach { file ->
             if (file.isFile && file.extension.lowercase() in listOf("mp3", "m4a", "flac", "wav")) {
                 val intent = Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE)
@@ -127,5 +129,4 @@ class BaixarMusicas : AppCompatActivity() {
             }
         }
     }
-
 }

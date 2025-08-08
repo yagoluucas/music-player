@@ -33,6 +33,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.harshRajpurohit.musicPlayer.databinding.ActivityPlayerBinding
 import com.harshRajpurohit.musicPlayer.databinding.AudioBoosterBinding
+import org.w3c.dom.Text
 
 class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCompletionListener {
 
@@ -54,6 +55,7 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
         var fIndex: Int = -1
         lateinit var loudnessEnhancer: LoudnessEnhancer
         private val utils: Utils = Utils()
+        private var textoMusicaAntiga: TextView? = null
     }
 
     @SuppressLint("SetTextI18n")
@@ -257,8 +259,6 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
     }
 
     private fun playMusic(){
-        Log.d("Aqui", "Está tocando, método chamado na PlayerActivity")
-
         isPlaying = true
         musicService!!.mediaPlayer!!.start()
         binding.playPauseBtnPA.setIconResource(R.drawable.pause_icon)
