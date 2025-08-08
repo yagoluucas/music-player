@@ -54,14 +54,12 @@
 <!--    Current Song Image-->
     <com.google.android.material.imageview.ShapeableImageView
         android:id="@+id/songImgPA"
-        android:layout_width="250dp"
-        android:layout_height="250dp"
+        android:layout_width="300dp"
+        android:layout_height="300dp"
         android:layout_margin="10dp"
         android:padding="5dp"
         android:src="@drawable/music_player_icon_slash_screen"
-        app:shapeAppearanceOverlay="@style/curved"
-        app:strokeColor="@color/cool_blue"
-        app:strokeWidth="5dp"/>
+        app:shapeAppearanceOverlay="@style/curved" />
 
 <!--    Current Song Name-->
     <TextView
@@ -73,7 +71,6 @@
         android:textSize="18sp"
         android:textColor="?colorOnPrimary"
         android:gravity="center"
-        android:layout_weight="1"
         android:textIsSelectable="true" />
 
 <!--    Floating Buttons for Previous, Pause & Next-->

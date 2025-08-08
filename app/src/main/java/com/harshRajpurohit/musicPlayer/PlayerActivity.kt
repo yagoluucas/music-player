@@ -22,6 +22,7 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -213,7 +214,7 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
         Glide.with(applicationContext)
             .load(musicListPA[songPosition].artUri)
             .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop()).error(
-                utils.getEmbeddedArt(musicListPA[songPosition].path)?.toDrawable(this.resources)
+                utils.getEmbeddedArt(musicListPA[songPosition].path)
             )
             .into(binding.songImgPA)
         binding.songNamePA.text = musicListPA[songPosition].title
@@ -256,6 +257,8 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
     }
 
     private fun playMusic(){
+        Log.d("Aqui", "Está tocando, método chamado na PlayerActivity")
+
         isPlaying = true
         musicService!!.mediaPlayer!!.start()
         binding.playPauseBtnPA.setIconResource(R.drawable.pause_icon)
@@ -294,8 +297,6 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
             }
         createMediaPlayer()
         musicService!!.seekBarSetup()
-
-
     }
 
     override fun onServiceDisconnected(name: ComponentName?) {
@@ -312,7 +313,7 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
         Glide.with(applicationContext)
             .load(musicListPA[songPosition].artUri)
             .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop())
-            .error(utils.getEmbeddedArt(musicListPA[songPosition].path)?.toDrawable(this.resources))
+            .error(utils.getEmbeddedArt(musicListPA[songPosition].path))
             .into(NowPlaying.binding.songImgNP)
         NowPlaying.binding.songNameNP.text = musicListPA[songPosition].title
     }

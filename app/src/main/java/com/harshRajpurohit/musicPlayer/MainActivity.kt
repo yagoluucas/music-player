@@ -94,6 +94,7 @@ class MainActivity : AppCompatActivity() {
             intent.putExtra("index", 0)
             intent.putExtra("class", "MainActivity")
             startActivity(intent)
+            Log.v("Aqui", "Está tocando a Main")
         }
         binding.favouriteBtn.setOnClickListener {
             startActivity(Intent(this@MainActivity, FavouriteActivity::class.java))

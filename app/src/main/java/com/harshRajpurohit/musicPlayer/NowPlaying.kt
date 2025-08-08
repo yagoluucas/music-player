@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toDrawable
 import androidx.fragment.app.Fragment
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
@@ -14,6 +15,7 @@ import com.harshRajpurohit.musicPlayer.databinding.FragmentNowPlayingBinding
 
 class NowPlaying : Fragment() {
 
+    private val utils: Utils = Utils()
     companion object{
         @SuppressLint("StaticFieldLeak")
         lateinit var binding: FragmentNowPlayingBinding
@@ -32,7 +34,9 @@ class NowPlaying : Fragment() {
             PlayerActivity.musicService!!.createMediaPlayer()
             Glide.with(requireContext())
                 .load(PlayerActivity.musicListPA[PlayerActivity.songPosition].artUri)
-                .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop())
+                .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop()).error(
+                    utils.getEmbeddedArt(PlayerActivity.musicListPA[PlayerActivity.songPosition].path)
+                )
                 .into(binding.songImgNP)
             binding.songNameNP.text = PlayerActivity.musicListPA[PlayerActivity.songPosition].title
             PlayerActivity.musicService!!.showNotification(R.drawable.pause_icon)
@@ -55,6 +59,7 @@ class NowPlaying : Fragment() {
             Glide.with(requireContext())
                 .load(PlayerActivity.musicListPA[PlayerActivity.songPosition].artUri)
                 .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop())
+                .error(utils.getEmbeddedArt(PlayerActivity.musicListPA[PlayerActivity.songPosition].path))
                 .into(binding.songImgNP)
             binding.songNameNP.text = PlayerActivity.musicListPA[PlayerActivity.songPosition].title
             if(PlayerActivity.isPlaying) binding.playPauseBtnNP.setIconResource(R.drawable.pause_icon)

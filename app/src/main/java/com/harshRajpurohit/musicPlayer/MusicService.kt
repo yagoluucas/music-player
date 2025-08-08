@@ -13,6 +13,8 @@ import android.os.*
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
+import android.util.Log
+import androidx.core.graphics.drawable.toDrawable
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
 
@@ -22,6 +24,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
     private lateinit var mediaSession: MediaSessionCompat
     private lateinit var runnable: Runnable
     lateinit var audioManager: AudioManager
+    private val utils: Utils = Utils()
 
     override fun onBind(intent: Intent?): IBinder {
         mediaSession = MediaSessionCompat(baseContext, "My Music")
@@ -201,13 +204,17 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         PlayerActivity.musicService?.createMediaPlayer()
         Glide.with(context)
             .load(PlayerActivity.musicListPA[PlayerActivity.songPosition].artUri)
-            .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop())
+            .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop()).error(
+                utils.getEmbeddedArt(PlayerActivity.musicListPA[PlayerActivity.songPosition].path)
+            )
             .into(PlayerActivity.binding.songImgPA)
 
         PlayerActivity.binding.songNamePA.text = PlayerActivity.musicListPA[PlayerActivity.songPosition].title
 
         Glide.with(context)
-            .load(PlayerActivity.musicListPA[PlayerActivity.songPosition].artUri)
+            .load(PlayerActivity.musicListPA[PlayerActivity.songPosition].artUri).error(
+                utils.getEmbeddedArt(PlayerActivity.musicListPA[PlayerActivity.songPosition].path)
+            )
             .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop())
             .into(NowPlaying.binding.songImgNP)
 
@@ -233,7 +240,6 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
     }
 
     private fun playMusic(){
-        //play music
         PlayerActivity.binding.playPauseBtnPA.setIconResource(R.drawable.pause_icon)
         NowPlaying.binding.playPauseBtnNP.setIconResource(R.drawable.pause_icon)
         PlayerActivity.isPlaying = true

@@ -10,8 +10,10 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.text.SpannableStringBuilder
 import android.text.format.DateUtils
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.text.bold
@@ -31,7 +33,8 @@ class MusicAdapter(private val context: Context, private var musicList: ArrayLis
 private val selectionActivity: Boolean = false)
     : RecyclerView.Adapter<MyHolder>() {
 
-    private final val utils: Utils = Utils()
+    private val utils: Utils = Utils()
+    private var textoMusicaAntiga: TextView? = null
 
     class MyHolder(binding: MusicViewBinding) : RecyclerView.ViewHolder(binding.root) {
         val title = binding.songNameMV
@@ -54,8 +57,7 @@ private val selectionActivity: Boolean = false)
             .load(artUri)
             .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop())
             .error(
-                // fallback: se Glide falhar, mostra o bitmap embutido (ou icone padrão se também não achar)
-                utils.getEmbeddedArt(musicList[position].path)?.toDrawable(context.resources)
+                utils.getEmbeddedArt(musicList[position].path)
             )
             .into(holder.image)
 
@@ -128,6 +130,10 @@ private val selectionActivity: Boolean = false)
             }
             else ->{
                 holder.root.setOnClickListener {
+                    this.atualizarTextoMusica(holder.title, textoMusicaAntiga)
+                    if (holder.title != textoMusicaAntiga) {
+                        textoMusicaAntiga = holder.title
+                    }
                 when{
                     MainActivity.search -> sendIntent(ref = "MusicAdapterSearch", pos = position)
                     musicList[position].id == PlayerActivity.nowPlayingId ->
@@ -167,5 +173,10 @@ private val selectionActivity: Boolean = false)
         musicList = ArrayList()
         musicList = PlaylistActivity.musicPlaylist.ref[PlaylistDetails.currentPlaylistPos].playlist
         notifyDataSetChanged()
+    }
+
+    private fun atualizarTextoMusica (textoMusicaAtual: TextView, textoMusicaAntiga: TextView?) {
+        textoMusicaAtual.setTextColor(-0xffff01)
+        textoMusicaAntiga?.setTextColor(-0x1000000)
     }
 }
