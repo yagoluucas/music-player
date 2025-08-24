@@ -29,6 +29,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var toggle: ActionBarDrawerToggle
     private lateinit var musicAdapter: MusicAdapter
+    private val utils: Utils = Utils()
 
     companion object{
         lateinit var MusicListMA : ArrayList<Music>
@@ -222,13 +223,14 @@ class MainActivity : AppCompatActivity() {
                     val uri = Uri.parse("content://media/external/audio/albumart")
                     val artUriC = Uri.withAppendedPath(uri, albumIdC).toString()
 
+
                     // Only add the music file if the duration is greater than 0
                     if (durationC > 0 && !pathC.lowercase().contains("whatsapp")) {
-                        Log.v("Nome da música", titleC)
                         val music = Music(
                             id = idC,
                             title = titleC,
-                            album = albumC,
+                            album = if(albumC.equals("minhasmusicas", true))
+                                {utils.formatAlbumNameYoutubeDl(artistName = artistC, musicName = titleC)} else {albumC},
                             artist = artistC,
                             path = pathC,
                             duration = durationC,

@@ -5,7 +5,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 
 class Utils {
-    public fun getEmbeddedArt(path: String): Bitmap? {
+    fun getEmbeddedArt(path: String): Bitmap? {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(path)
@@ -16,5 +16,22 @@ class Utils {
         } finally {
             retriever.release()
         }
+    }
+
+    /**
+     * Está função formata o nome do artista para ele servir como nome do album quando a música é baixada no Youtube DL
+     * Quando baixamos por lá o nome do artista não vem, por este motivo devemos formatar
+     */
+    fun formatAlbumNameYoutubeDl(artistName: String, musicName: String): String {
+        if(musicName.contains(" - ") || musicName.contains(" -- ")) {
+            return musicName.replaceAfter("-", "").replace("-", "").replaceFirst("^\\d+\\.\\s".toRegex(), "").trim()
+            // return musicName.contains("^\\d+\\.\\s").toString()
+        }
+
+        if (artistName.isNotEmpty() && !artistName.contains("Unknown", true)) {
+            return artistName.replaceAfter(",", "").replace(",", "").replace(".", "")
+        }
+
+        return "Desconhecido"
     }
 }

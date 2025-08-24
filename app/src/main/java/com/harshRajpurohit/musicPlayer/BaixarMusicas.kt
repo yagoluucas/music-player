@@ -74,10 +74,6 @@ class BaixarMusicas : AppCompatActivity() {
                     downloadDir.mkdirs()
                 }
 
-                withContext(Dispatchers.Main) {
-
-                }
-
                 val request = YoutubeDLRequest(urlVideo)
                 request.addOption("-f", "bestaudio/best")
                 request.addOption("--extract-audio")
@@ -102,8 +98,10 @@ class BaixarMusicas : AppCompatActivity() {
             } catch (e: YoutubeDLException) {
                 runOnUiThread {
                     progressBar.visibility = View.GONE
-                    Toast.makeText(this@BaixarMusicas, "Erro ao baixar", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@BaixarMusicas, "Erro ao baixar: $e", Toast.LENGTH_LONG).show()
                     Log.d("Erro", "Erro ao baixar: ${e.message}")
+                    botaoBaixarMusicas.text = "Baixar"
+                    urlLinkMusicaYoutTube.text = ""
                 }
             }
         }

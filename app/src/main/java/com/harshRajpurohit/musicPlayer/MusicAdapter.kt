@@ -10,7 +10,6 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.text.SpannableStringBuilder
 import android.text.format.DateUtils
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.TextView
@@ -26,15 +25,12 @@ import com.harshRajpurohit.musicPlayer.MusicAdapter.MyHolder
 import com.harshRajpurohit.musicPlayer.databinding.DetailsViewBinding
 import com.harshRajpurohit.musicPlayer.databinding.MoreFeaturesBinding
 import com.harshRajpurohit.musicPlayer.databinding.MusicViewBinding
-import java.io.File
-import androidx.core.graphics.drawable.toDrawable
 
 class MusicAdapter(private val context: Context, private var musicList: ArrayList<Music>, private val playlistDetails: Boolean = false,
 private val selectionActivity: Boolean = false)
     : RecyclerView.Adapter<MyHolder>() {
 
     private val utils: Utils = Utils()
-    private var textoMusicaAntiga: TextView? = null
 
     class MyHolder(binding: MusicViewBinding) : RecyclerView.ViewHolder(binding.root) {
         val title = binding.songNameMV
@@ -52,12 +48,12 @@ private val selectionActivity: Boolean = false)
         holder.title.text = musicList[position].title
         holder.album.text = musicList[position].album
         holder.duration.text = formatDuration(musicList[position].duration)
-        val artUri = musicList[position].artUri
+        val embeddedArt = utils.getEmbeddedArt(musicList[position].path)
         Glide.with(context)
-            .load(artUri)
+            .load(embeddedArt)
             .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop())
             .error(
-                utils.getEmbeddedArt(musicList[position].path)
+                R.drawable.music_player_icon_slash_screen
             )
             .into(holder.image)
 
@@ -130,11 +126,7 @@ private val selectionActivity: Boolean = false)
             }
             else ->{
                 holder.root.setOnClickListener {
-                    this.atualizarTextoMusica(holder.title, textoMusicaAntiga)
-                    if (holder.title != textoMusicaAntiga) {
-                        textoMusicaAntiga = holder.title
-                    }
-                when{
+                    when{
                     MainActivity.search -> sendIntent(ref = "MusicAdapterSearch", pos = position)
                     musicList[position].id == PlayerActivity.nowPlayingId ->
                         sendIntent(ref = "NowPlaying", pos = PlayerActivity.songPosition)
@@ -173,10 +165,5 @@ private val selectionActivity: Boolean = false)
         musicList = ArrayList()
         musicList = PlaylistActivity.musicPlaylist.ref[PlaylistDetails.currentPlaylistPos].playlist
         notifyDataSetChanged()
-    }
-
-    private fun atualizarTextoMusica (textoMusicaAtual: TextView, textoMusicaAntiga: TextView?) {
-        textoMusicaAtual.setTextColor(-0xffff01)
-        textoMusicaAntiga?.setTextColor(-0x1000000)
     }
 }

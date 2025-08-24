@@ -55,7 +55,6 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
         var fIndex: Int = -1
         lateinit var loudnessEnhancer: LoudnessEnhancer
         private val utils: Utils = Utils()
-        private var textoMusicaAntiga: TextView? = null
     }
 
     @SuppressLint("SetTextI18n")
@@ -74,11 +73,11 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
             musicListPA = ArrayList()
             musicListPA.add(getMusicDetails(intent.data!!))
 
-            val path: String = musicListPA[songPosition].path
+            val embeddedArt = utils.getEmbeddedArt(musicListPA[songPosition].path)
             Glide.with(this)
-                .load(getImgArt(path))
+                .load(embeddedArt)
                 .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop()).error(
-                    utils.getEmbeddedArt(path)?.toDrawable(this.resources)
+                    R.drawable.music_player_icon_slash_screen
                 )
                 .into(binding.songImgPA)
             binding.songNamePA.text = musicListPA[songPosition].title
@@ -213,10 +212,11 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
 
     private fun setLayout(){
         fIndex = favouriteChecker(musicListPA[songPosition].id)
+        val embeddedArt = utils.getEmbeddedArt(musicListPA[songPosition].path)
         Glide.with(applicationContext)
-            .load(musicListPA[songPosition].artUri)
+            .load(embeddedArt)
             .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop()).error(
-                utils.getEmbeddedArt(musicListPA[songPosition].path)
+                R.drawable.music_player_icon_slash_screen
             )
             .into(binding.songImgPA)
         binding.songNamePA.text = musicListPA[songPosition].title
@@ -310,10 +310,11 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
 
         //for refreshing now playing image & text on song completion
         NowPlaying.binding.songNameNP.isSelected = true
+        val embeddedArt = utils.getEmbeddedArt(musicListPA[songPosition].path)
         Glide.with(applicationContext)
-            .load(musicListPA[songPosition].artUri)
+            .load(embeddedArt)
             .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop())
-            .error(utils.getEmbeddedArt(musicListPA[songPosition].path))
+            .error(R.drawable.music_player_icon_slash_screen)
             .into(NowPlaying.binding.songImgNP)
         NowPlaying.binding.songNameNP.text = musicListPA[songPosition].title
     }

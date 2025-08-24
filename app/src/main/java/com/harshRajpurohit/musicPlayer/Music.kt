@@ -42,7 +42,6 @@ fun formatDuration(duration: Long): String {
 
 fun getImgArt(path: String): ByteArray? {
     val retriever = MediaMetadataRetriever()
-    Log.v("Path", path)
     retriever.setDataSource(path)
     return retriever.embeddedPicture
 }

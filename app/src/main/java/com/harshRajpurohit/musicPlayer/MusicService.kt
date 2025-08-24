@@ -73,11 +73,16 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
             BitmapFactory.decodeResource(resources, R.drawable.music_player_icon_slash_screen)
         }
 
+        val albumName = PlayerActivity.musicListPA[PlayerActivity.songPosition].album
+        val musicTitle = PlayerActivity.musicListPA[PlayerActivity.songPosition].title
+        val artistName = PlayerActivity.musicListPA[PlayerActivity.songPosition].artist
+
         val notification =
             androidx.core.app.NotificationCompat.Builder(baseContext, ApplicationClass.CHANNEL_ID)
                 .setContentIntent(contentIntent)
-                .setContentTitle(PlayerActivity.musicListPA[PlayerActivity.songPosition].title)
-                .setContentText(PlayerActivity.musicListPA[PlayerActivity.songPosition].artist)
+                .setContentTitle(musicTitle)
+                .setContentText(if(albumName.equals("minhasmusicas", true))
+                {utils.formatAlbumNameYoutubeDl(artistName = artistName, musicName = musicTitle)} else {albumName})
                 .setSmallIcon(R.drawable.music_icon).setLargeIcon(image)
                 .setStyle(androidx.media.app.NotificationCompat.MediaStyle().setMediaSession(mediaSession.sessionToken))
                 .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
