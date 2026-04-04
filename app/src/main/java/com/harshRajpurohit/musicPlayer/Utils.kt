@@ -34,4 +34,12 @@ class Utils {
 
         return "Desconhecido"
     }
+
+    fun formatNameMusic (musicName: String): String {
+        val youtubeTextSufix = """(?i)\s*[\(\[]?(official\s+video|video\soficial|lyric\s+video|lyrics|audio\s+
+            |official|vídeo\s+oficial|vídeo\s+clipe|remix|official audio|ao vivo|Official Music Video|live|hd|clipe oficial|feat\.?.*?|ft\.?.*?|prod\.?.*?)[)\]]?"""
+            .trimMargin().toRegex()
+
+        return musicName.replace(youtubeTextSufix, "").trim()
+    }
 }

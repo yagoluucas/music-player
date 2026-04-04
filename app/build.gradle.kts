@@ -85,4 +85,6 @@ dependencies {
     // opcional:
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.17.4")
     implementation("io.github.junkfood02.youtubedl-android:aria2c:0.17.4")
+
+    implementation ("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
 }

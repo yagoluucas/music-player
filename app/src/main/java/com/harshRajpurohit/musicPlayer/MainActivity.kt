@@ -228,7 +228,7 @@ class MainActivity : AppCompatActivity() {
                     if (durationC > 0 && !pathC.lowercase().contains("whatsapp")) {
                         val music = Music(
                             id = idC,
-                            title = titleC,
+                            title = utils.formatNameMusic(titleC),
                             album = if(albumC.equals("minhasmusicas", true))
                                 {utils.formatAlbumNameYoutubeDl(artistName = artistC, musicName = titleC)} else {albumC},
                             artist = artistC,

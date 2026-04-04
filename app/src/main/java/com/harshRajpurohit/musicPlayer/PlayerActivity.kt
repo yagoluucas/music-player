@@ -27,12 +27,16 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toDrawable
+import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.harshRajpurohit.musicPlayer.databinding.ActivityPlayerBinding
 import com.harshRajpurohit.musicPlayer.databinding.AudioBoosterBinding
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.w3c.dom.Text
 
 class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCompletionListener {
@@ -55,6 +59,9 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
         var fIndex: Int = -1
         lateinit var loudnessEnhancer: LoudnessEnhancer
         private val utils: Utils = Utils()
+
+        // Variável para guardar a referência do timer atual
+        private var timerJob: Job? = null
     }
 
     @SuppressLint("SetTextI18n")
@@ -304,6 +311,21 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
     }
 
     override fun onCompletion(mp: MediaPlayer?) {
+
+        Log.v("Está true?", repeat.toString())
+
+        if(repeat) {
+            Log.v("Teste", "Entrou aqui para repetir música")
+            // Reinicia a mesma música
+            musicService?.mediaPlayer?.seekTo(0)
+            musicService?.mediaPlayer?.start()                                                              
+            // Atualiza UI mínima (se necessário)
+            binding.tvSeekBarStart.text = formatDuration(0)
+            binding.seekBarPA.progress = 0
+            musicService?.showNotification(R.drawable.pause_icon)
+            return
+        }
+
         setSongPosition(increment = true)
         createMediaPlayer()
         setLayout()
@@ -327,45 +349,70 @@ class PlayerActivity : AppCompatActivity(), ServiceConnection, MediaPlayer.OnCom
     }
 
     private fun showBottomSheetDialog(){
-        val dialog = BottomSheetDialog(this@PlayerActivity)
+        val dialog = BottomSheetDialog(this)
         dialog.setContentView(R.layout.bottom_sheet_dialog)
-        dialog.show()
+
+        // --- Listeners para os botões ---
+
         dialog.findViewById<LinearLayout>(R.id.min_15)?.setOnClickListener {
-            showDialogRepetMusic("Música será pausada após 15 minutos")
-            binding.timerBtnPA.setColorFilter(ContextCompat.getColor(this, R.color.purple_500))
-            min15 = true
-            Thread{Thread.sleep((15 * 60000).toLong())
-            if(min15) exitApplication()}.start()
+            setTimer(15) // Define um timer de 15 minutos
             dialog.dismiss()
         }
         dialog.findViewById<LinearLayout>(R.id.min_30)?.setOnClickListener {
-            showDialogRepetMusic("Música será pausada após 30 minutos")
-            binding.timerBtnPA.setColorFilter(ContextCompat.getColor(this, R.color.purple_500))
-            min30 = true
-            Thread{Thread.sleep((30 * 60000).toLong())
-                if(min30) exitApplication()}.start()
+            setTimer(30) // Define um timer de 30 minutos
             dialog.dismiss()
         }
         dialog.findViewById<LinearLayout>(R.id.min_60)?.setOnClickListener {
-            showDialogRepetMusic("Música será pausada após 60 minutos")
-            binding.timerBtnPA.setColorFilter(ContextCompat.getColor(this, R.color.purple_500))
-            min60 = true
-            Thread{Thread.sleep((60 * 60000).toLong())
-                if(min60) exitApplication()
-            }.start()
+            setTimer(60) // Define um timer de 60 minutos
             dialog.dismiss()
         }
         dialog.findViewById<LinearLayout>(R.id.min_infinity)?.setOnClickListener {
-            if (minInfity) {
-                showDialogRepetMusic("Reprodução pausada")
-                exitApplication()
-            } else {
-                showDialogRepetMusic("Reproduzindo até o cancelamento")
-                binding.timerBtnPA.setColorFilter(ContextCompat.getColor(this, R.color.purple_500))
-                minInfity = true
+            // Se um timer estiver ativo, este botão o cancela
+            if (timerJob?.isActive == true) {
+                cancelTimer()
+                showDialogRepetMusic("Timer cancelado")
             }
             dialog.dismiss()
         }
+
+        dialog.show()
+    }
+
+    /**
+     * Define um novo timer, cancelando qualquer um que já exista.
+     */
+    private fun setTimer(minutes: Long) {
+        // 1. Cancela qualquer timer anterior para evitar múltiplos timers
+        cancelTimer()
+
+        // 2. Atualiza a UI
+        showDialogRepetMusic("Música será pausada após $minutes minutos")
+        binding.timerBtnPA.setColorFilter(ContextCompat.getColor(this, R.color.purple_500))
+
+        // 3. Cria uma nova coroutine para o timer
+        timerJob = lifecycleScope.launch {
+            delay(minutes * 60 * 1000) // Espera o tempo definido (em milissegundos)
+            safeExit() // Ação a ser executada após o tempo
+        }
+    }
+
+    /**
+     * Cancela o timer ativo e redefine a UI.
+     */
+    private fun cancelTimer() {
+        timerJob?.cancel()
+        timerJob = null
+        // Reseta a cor do botão para a cor padrão
+        binding.timerBtnPA.setColorFilter(ContextCompat.getColor(this, R.color.cool_blue))
+    }
+
+    /**
+     * Finaliza a reprodução e a activity de forma segura.
+     */
+    private fun safeExit() {
+        // Pare o serviço de música aqui (ex: MusicService.stop())
+        // E então finalize a activity
+        finish()
     }
 
 
