@@ -8,31 +8,33 @@
     tools:context=".BaixarMusicas">
 
     <!-- Campo de texto -->
+
+    <!-- Botão -->
     <EditText
         android:id="@+id/TextoLinkDaMusica"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
-        android:padding="10dp"
         android:hint="Link da música"
         android:inputType="text"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
+        android:padding="10dp"
         app:layout_constraintBottom_toTopOf="@+id/BotaoBaixarMusica"
-        app:layout_constraintVertical_chainStyle="packed"/>
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.0"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_chainStyle="packed" />
 
-    <!-- Botão -->
     <Button
         android:id="@+id/BotaoBaixarMusica"
         android:layout_width="170dp"
         android:layout_height="wrap_content"
-        android:text="BAIXAR"
         android:layout_marginVertical="12dp"
-        app:layout_constraintTop_toBottomOf="@id/TextoLinkDaMusica"
-        app:layout_constraintStart_toStartOf="parent"
+        android:text="BAIXAR"
+        app:layout_constraintBottom_toTopOf="@+id/bottom_nav_container"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintBottom_toTopOf="@+id/bottom_nav_container"/>
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/TextoLinkDaMusica" />
 
     <!-- ProgressBar central -->
 
@@ -43,10 +45,10 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="160dp"
+        android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@+id/TextoLinkDaMusica"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="0.5"
-        android:visibility="gone"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
@@ -54,9 +56,23 @@
         android:id="@+id/bottom_nav_container"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp"
         android:minHeight="56dp"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.0"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <Button
+        android:id="@+id/BtnAtualizarYTDL"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Atualizar YT DL"
+        tools:layout_editor_absoluteX="301dp"
+        tools:layout_editor_absoluteY="14dp"
+        app:layout_constraintRight_toRightOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        android:layout_marginRight="10dp"
+        android:layout_marginTop="10dp"/>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
