@@ -32,7 +32,6 @@ class BaixarMusicas : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         setContentView(R.layout.activity_baixar_musicas)
         progressBar = findViewById<ProgressBar>(R.id.progressBar)
 

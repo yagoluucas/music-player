@@ -1,5 +1,6 @@
 package com.harshRajpurohit.musicPlayer
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -42,5 +43,22 @@ class Utils {
             .trimMargin().toRegex()
 
         return musicName.replace(youtubeTextSufix, "").trim()
+    }
+
+    object ThemeHelper {
+
+        private val currentThemeNav = arrayOf(
+            R.style.coolPinkNav,
+            R.style.coolBlueNav,
+            R.style.coolPurpleNav,
+            R.style.coolGreenNav,
+            R.style.coolBlackNav
+        )
+
+        fun applyNavigationTheme(activity: Activity) {
+            val themePrefs = activity.getSharedPreferences("THEMES", Context.MODE_PRIVATE)
+            val themeIndex = themePrefs.getInt("themeIndex", 0)
+            activity.setTheme(currentThemeNav[themeIndex])
+        }
     }
 }

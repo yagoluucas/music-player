@@ -7,9 +7,7 @@
     android:layout_height="match_parent"
     tools:context=".BaixarMusicas">
 
-    <!-- Campo de texto -->
 
-    <!-- Botão -->
     <EditText
         android:id="@+id/TextoLinkDaMusica"
         android:layout_width="0dp"
@@ -36,9 +34,6 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/TextoLinkDaMusica" />
 
-    <!-- ProgressBar central -->
-
-    <!-- Bottom navigation -->
     <ProgressBar
         android:id="@+id/progressBar"
         style="?android:attr/progressBarStyleLarge"
@@ -70,6 +65,6 @@
         app:layout_constraintRight_toRightOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         android:layout_marginRight="10dp"
-        android:layout_marginTop="30dp"/>
+        android:layout_marginTop="15dp"/>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

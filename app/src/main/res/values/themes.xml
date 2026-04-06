@@ -23,6 +23,7 @@
         <item name="android:statusBarColor" >?attr/themeColor</item>
         <item name="dialogBtnBackground">?attr/themeColor</item>
         <item name="dialogTextColor">@color/white</item>
+        <item name="android:navigationBarColor">@color/black</item>
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
     <style name="coolBlue" parent="Theme.MaterialComponents.Light.NoActionBar">
@@ -36,6 +37,7 @@
         <item name="android:statusBarColor" tools:targetApi="l">?attr/themeColor</item>
         <item name="dialogBtnBackground">?attr/themeColor</item>
         <item name="dialogTextColor">@color/white</item>
+        <item name="android:navigationBarColor">@color/black</item>
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
     <style name="coolPurple" parent="Theme.MaterialComponents.Light.NoActionBar">
@@ -49,6 +51,7 @@
         <item name="android:statusBarColor" tools:targetApi="l">?attr/themeColor</item>
         <item name="dialogBtnBackground">?attr/themeColor</item>
         <item name="dialogTextColor">@color/white</item>
+        <item name="android:navigationBarColor">@color/black</item>
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
     <style name="coolGreen" parent="Theme.MaterialComponents.Light.NoActionBar">
@@ -62,6 +65,7 @@
         <item name="android:statusBarColor" tools:targetApi="l">?attr/themeColor</item>
         <item name="dialogBtnBackground">?attr/themeColor</item>
         <item name="dialogTextColor">@color/white</item>
+        <item name="android:navigationBarColor">@color/black</item>
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
 
@@ -77,6 +81,7 @@
         <item name="android:statusBarColor" tools:targetApi="l">?attr/themeColor</item>
         <item name="dialogBtnBackground">?attr/themeColor</item>
         <item name="dialogTextColor">@color/white</item>
+        <item name="android:navigationBarColor">@color/black</item>
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
     <style name="coolBlueNav" parent="Theme.MaterialComponents.Light">
@@ -90,6 +95,7 @@
         <item name="android:statusBarColor" tools:targetApi="l">?attr/themeColor</item>
         <item name="dialogBtnBackground">?attr/themeColor</item>
         <item name="dialogTextColor">@color/white</item>
+        <item name="android:navigationBarColor">@color/black</item>
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
     <style name="coolPurpleNav" parent="Theme.MaterialComponents.Light">
@@ -103,6 +109,7 @@
         <item name="android:statusBarColor" tools:targetApi="l">?attr/themeColor</item>
         <item name="dialogBtnBackground">?attr/themeColor</item>
         <item name="dialogTextColor">@color/white</item>
+        <item name="android:navigationBarColor">@color/black</item>
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
     <style name="coolGreenNav" parent="Theme.MaterialComponents.Light">
@@ -116,6 +123,7 @@
         <item name="android:statusBarColor" tools:targetApi="l">?attr/themeColor</item>
         <item name="dialogBtnBackground">?attr/themeColor</item>
         <item name="dialogTextColor">@color/white</item>
+        <item name="android:navigationBarColor">@color/black</item>
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
     //new dark Theme
@@ -129,6 +137,7 @@
         <item name="colorOnSecondary">@color/black</item>
         <item name="android:statusBarColor" tools:targetApi="l">?attr/themeColor</item>
         <item name="dialogBtnBackground">@color/white</item>
+        <item name="android:navigationBarColor">@color/black</item>
         <item name="dialogTextColor">@color/black</item>
     </style>
     <style name="coolBlackNav" parent="Theme.MaterialComponents.DayNight">
@@ -141,6 +150,7 @@
         <item name="colorOnSecondary">@color/black</item>
         <item name="android:statusBarColor" tools:targetApi="l">?attr/themeColor</item>
         <item name="dialogBtnBackground">@color/white</item>
+        <item name="android:navigationBarColor">@color/black</item>
         <item name="dialogTextColor">@color/black</item>
     </style>
 </resources>
