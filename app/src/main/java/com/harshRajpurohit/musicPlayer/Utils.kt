@@ -38,7 +38,7 @@ fun Context.recentIds(): List<String> = getSharedPreferences("HISTORY", Context.
     .getString("tracks", null)?.split(',').orEmpty()
 
 fun Context.rememberTrack(id: String) {
-    if (id.toLongOrNull() == null) return
+    if (id.toLongOrNull() == null && !id.startsWith("old:")) return
     val ids = recentIds()
     if (ids.firstOrNull() == id) return
     getSharedPreferences("HISTORY", Context.MODE_PRIVATE).edit()

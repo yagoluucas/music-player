@@ -33,7 +33,7 @@ internal class DownloadStorage(private val context: Context) {
         return ids
     }
 
-    private data class Entry(val music: Music, val size: Long, val dateAdded: Long)
+    data class Entry(val music: Music, val size: Long, val dateAdded: Long)
 
     fun tracks(order: Int): ArrayList<Music> {
         val entries = mutableListOf<Entry>()
@@ -52,6 +52,7 @@ internal class DownloadStorage(private val context: Context) {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) queryScoped(::add)
         else queryLegacy(::add)
+        entries.addAll(PreviousLibrary.tracks(context))
 
         val sort = when (order) {
             1 -> compareBy<Entry> { it.music.title.lowercase() }
@@ -59,7 +60,7 @@ internal class DownloadStorage(private val context: Context) {
             3 -> compareBy<Entry> { it.music.displayArtist.lowercase() }
             else -> compareByDescending<Entry> { it.dateAdded }
         }
-        entries.sortWith(sort.thenByDescending { it.music.id.toLong() })
+        entries.sortWith(sort.thenByDescending { it.music.id.toLongOrNull() }.thenBy { it.music.id })
         return entries.mapTo(arrayListOf()) { it.music }
     }
 

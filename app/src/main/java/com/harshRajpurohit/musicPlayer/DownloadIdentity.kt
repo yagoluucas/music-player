@@ -31,3 +31,15 @@ internal fun scopedDownload(
 // exact output format and the time this installation was running that release.
 internal fun isLegacyCandidate(name: String, modified: Long, installed: Long, updated: Long): Boolean =
     updated > installed && modified in installed..updated && downloadName(name)?.collision == false
+
+internal const val OLD_FOLDER_ID = "primary:Download/MinhasMusicas"
+
+private val messageAudio = Regex(
+    """^(?:PTT-|AUD-\d{8}-WA|WhatsApp\b|Telegram\b|audio_\d+@|voice_\d+@)""",
+    RegexOption.IGNORE_CASE
+)
+
+internal fun oldMusicFile(id: String, name: String, mime: String): Boolean =
+    id == "$OLD_FOLDER_ID/$name" && '/' !in name && !name.startsWith('.') &&
+        mime.startsWith("audio/") && name.substringAfterLast('.', "").lowercase() in
+        setOf("m4a", "mp3", "flac", "wav") && !messageAudio.containsMatchIn(name)

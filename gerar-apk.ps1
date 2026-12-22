@@ -1,5 +1,6 @@
 # Atualize versionCode e versionName em app/build.gradle.kts antes de cada nova entrega.
 # A chave privada permanece em .android, fora do projeto e do processo do Gradle.
+param([switch]$Publicar)
 $ErrorActionPreference = 'Stop'
 $keyDir = Join-Path $env:USERPROFILE '.android/muusica'
 $key = Join-Path $keyDir 'muusica.p12'
@@ -66,6 +67,17 @@ try {
     $output = "dist/Muusica-$($variant.versionName).apk"
     Copy-Item -LiteralPath $signed -Destination $output
     Get-FileHash -LiteralPath $output -Algorithm SHA256 | Format-List
+    if ($Publicar) {
+        $commit = git rev-parse HEAD
+        if ($LASTEXITCODE -ne 0 -or !$commit) { throw 'Commit indisponivel.' }
+        $changes = git status --porcelain --untracked-files=normal
+        if ($LASTEXITCODE -ne 0 -or $changes) { throw 'Confira as alteracoes locais antes de publicar.' }
+        $tag = "v$($variant.versionName)"
+        & gh release create $tag $output --repo yagoluucas/music-player --target $commit --latest `
+            --title "Muusica $($variant.versionName)" --generate-notes
+        if ($LASTEXITCODE -ne 0) { throw 'Falha ao publicar a release no GitHub.' }
+        return
+    }
     Write-Host "GitHub Releases - tag v$($variant.versionName) - anexe $output"
     Write-Host 'https://github.com/yagoluucas/music-player/releases/new'
 } finally {
