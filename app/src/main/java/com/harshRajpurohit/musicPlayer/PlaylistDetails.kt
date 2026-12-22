@@ -1,89 +1,83 @@
 package com.harshRajpurohit.musicPlayer
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.bumptech.glide.Glide
-import com.bumptech.glide.request.RequestOptions
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.gson.GsonBuilder
 import com.harshRajpurohit.musicPlayer.databinding.ActivityPlaylistDetailsBinding
 
 class PlaylistDetails : AppCompatActivity() {
 
     private lateinit var binding: ActivityPlaylistDetailsBinding
     private lateinit var adapter: MusicAdapter
+    private val index by lazy { intent.getIntExtra("index", -1) }
 
-    companion object{
-        var currentPlaylistPos: Int = -1
+    companion object {
+        var currentPlaylistPos = -1
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         setTheme(MainActivity.currentTheme[MainActivity.themeIndex])
+        super.onCreate(savedInstanceState)
+        val selected = PlaylistActivity.musicPlaylist.ref.getOrNull(index) ?: return finish()
+        currentPlaylistPos = index
         binding = ActivityPlaylistDetailsBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        currentPlaylistPos = intent.extras?.get("index") as Int
-        try{PlaylistActivity.musicPlaylist.ref[currentPlaylistPos].playlist =
-            checkPlaylist(playlist = PlaylistActivity.musicPlaylist.ref[currentPlaylistPos].playlist)}
-        catch(e: Exception){}
-        binding.playlistDetailsRV.setItemViewCacheSize(10)
-        binding.playlistDetailsRV.setHasFixedSize(true)
+
+        adapter = MusicAdapter(this, arrayListOf(), playlistDetails = true)
         binding.playlistDetailsRV.layoutManager = LinearLayoutManager(this)
-        adapter = MusicAdapter(this, PlaylistActivity.musicPlaylist.ref[currentPlaylistPos].playlist, playlistDetails = true)
         binding.playlistDetailsRV.adapter = adapter
+
         binding.backBtnPD.setOnClickListener { finish() }
-        binding.shuffleBtnPD.setOnClickListener {
-            val intent = Intent(this, PlayerActivity::class.java)
-            intent.putExtra("index", 0)
-            intent.putExtra("class", "PlaylistDetailsShuffle")
-            startActivity(intent)
-        }
         binding.addBtnPD.setOnClickListener {
-            startActivity(Intent(this, SelectionActivity::class.java))
+            startActivity(Intent(this, SelectionActivity::class.java).putExtra("index", index))
+        }
+        binding.shuffleBtnPD.setOnClickListener {
+            startActivity(Intent(this, PlayerActivity::class.java).apply {
+                putExtra("index", 0)
+                putExtra("class", "PlaylistDetailsShuffle")
+            })
         }
         binding.removeAllPD.setOnClickListener {
-            val builder = MaterialAlertDialogBuilder(this)
-            builder.setTitle("Remove")
-                .setMessage("Do you want to remove all songs from playlist?")
-                .setPositiveButton("Yes"){ dialog, _ ->
-                    PlaylistActivity.musicPlaylist.ref[currentPlaylistPos].playlist.clear()
-                    adapter.refreshPlaylist()
-                    dialog.dismiss()
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.pla_clear_title)
+                .setMessage(R.string.pla_files_kept)
+                .setPositiveButton(R.string.pla_clear) { _, _ ->
+                    selected.playlist.removeAll { it.id in MainActivity.downloadsById }
+                    saveLibrary()
+                    render(selected)
                 }
-                .setNegativeButton("No"){dialog, _ ->
-                    dialog.dismiss()
-                }
-            val customDialog = builder.create()
-            customDialog.show()
-
-            setDialogBtnBackground(this, customDialog)
+                .setNegativeButton(R.string.cancel, null)
+                .show()
         }
     }
 
-    @SuppressLint("SetTextI18n")
     override fun onResume() {
         super.onResume()
-        binding.playlistNamePD.text = PlaylistActivity.musicPlaylist.ref[currentPlaylistPos].name
-        binding.moreInfoPD.text = "Total ${adapter.itemCount} Songs.\n\n" +
-                "Created On:\n${PlaylistActivity.musicPlaylist.ref[currentPlaylistPos].createdOn}\n\n" +
-                "  -- ${PlaylistActivity.musicPlaylist.ref[currentPlaylistPos].createdBy}"
-        if(adapter.itemCount > 0)
-        {
-            Glide.with(this)
-                .load(PlaylistActivity.musicPlaylist.ref[currentPlaylistPos].playlist[0].artUri)
-                .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop())
-                .into(binding.playlistImgPD)
-            binding.shuffleBtnPD.visibility = View.VISIBLE
-        }
-        adapter.notifyDataSetChanged()
-        //for storing favourites data using shared preferences
-        val editor = getSharedPreferences("FAVOURITES", MODE_PRIVATE).edit()
-        val jsonStringPlaylist = GsonBuilder().create().toJson(PlaylistActivity.musicPlaylist)
-        editor.putString("MusicPlaylist", jsonStringPlaylist)
-        editor.apply()
+        val selected = PlaylistActivity.musicPlaylist.ref.getOrNull(index) ?: return finish()
+        currentPlaylistPos = index
+        refreshDownloads { render(selected) }
+    }
+
+    private fun render(selected: Playlist) {
+        val visible = selected.playlist.downloadedOnly()
+        val count = visible.size
+        val hasAccess = hasAudioAccess()
+        val countText = if (count == 0) getString(R.string.pla_empty)
+            else resources.getQuantityString(R.plurals.song_count, count, count)
+        val subtitle = if (selected.createdBy.isNotBlank()) getString(R.string.pla_creator, selected.createdBy)
+            else selected.createdOn
+        binding.playlistNamePD.text = selected.name
+        binding.moreInfoPD.text = listOf(countText, subtitle).filter { it.isNotBlank() }.joinToString("\n")
+        binding.playlistImgPD.loadCover(selected, visible)
+        binding.addBtnPD.isVisible = hasAccess
+        binding.shuffleBtnPD.isVisible = hasAccess && count > 0
+        binding.removeAllPD.isVisible = hasAccess && count > 0
+        binding.playlistDetailsRV.isVisible = hasAccess && count > 0
+        binding.emptyPD.isVisible = !hasAccess || count == 0
+        binding.emptyPD.setText(if (hasAccess) R.string.empty_playlist else R.string.pla_audio_access)
+        adapter.updateMusicList(visible)
     }
 }

@@ -1,66 +1,48 @@
-<?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    tools:context=".PlayNext">
+    android:background="@color/surface_base"
+    android:orientation="vertical" android:id="@+id/linearLayoutPN">
 
     <LinearLayout
-        android:id="@+id/linearLayoutPN"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        android:background="?attr/themeColor"
-        android:layout_marginTop="2dp">
+        android:paddingStart="8dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="12dp"
+        android:gravity="center_vertical">
+        <ImageButton android:id="@+id/backBtnPN" style="@style/Control"
+            android:contentDescription="@string/back_btn"
+            app:srcCompat="@drawable/back_icon"/>
+        <TextView style="@style/ScreenTitle" android:textSize="23sp" android:text="@string/play_next"/>
 
-        <ImageButton
-                android:id="@+id/backBtnPN"
-                android:layout_width="wrap_content"
-                android:layout_height="40dp"
-                android:src="@drawable/back_icon"
-                android:contentDescription="@string/back_btn"
-                android:backgroundTint="@android:color/transparent"
-                app:tint="@color/white"
-                android:padding="5dp"/>
-
-        <TextView
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="@string/play_next"
-                android:gravity="center"
-                android:text="@string/play_next"
-                android:textColor="@color/white"
-                android:textSize="25sp"
-                android:textStyle="bold" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/instructionPN"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        android:text="@string/play_next_note"
-        android:textSize="20sp"
-        android:padding="16dp"
-        android:gravity="center"
-        android:textColor="?attr/dialogBtnBackground"/>
-
-    <androidx.recyclerview.widget.RecyclerView
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/playNextRV"
             android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingBottom="16dp"/>
+        <TextView
+            android:id="@+id/instructionPN"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/linearLayoutPN"
-            android:scrollbarThumbVertical="@drawable/scroll_bar_icon"
-            android:scrollbars="vertical"
-            android:paddingBottom="40dp"
-            android:layout_marginTop="10dp"/>
- </androidx.constraintlayout.widget.ConstraintLayout>
+            android:layout_gravity="center"
+            android:layout_margin="28dp"
+            android:maxWidth="280dp"
+            android:gravity="center"
+            android:text="@string/play_next_note"
+            android:textColor="@color/ink_muted"
+            android:textSize="16sp"
+            android:drawablePadding="18dp"
+            app:drawableTopCompat="@drawable/play_next_icon"
+            app:drawableTint="?attr/themeColor"/>
+    </FrameLayout>
+    <include layout="@layout/playback_dock"/>
+</LinearLayout>

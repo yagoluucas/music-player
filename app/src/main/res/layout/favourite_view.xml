@@ -1,29 +1,30 @@
-<?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="wrap_content"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    app:cardCornerRadius="15dp"
-    android:layout_margin="5dp">
-
+    android:gravity="center_vertical"
+    android:background="?attr/selectableItemBackground"
+    android:paddingStart="20dp"
+    android:paddingEnd="6dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
     <com.google.android.material.imageview.ShapeableImageView
         android:id="@+id/songImgFV"
-        android:layout_width="80dp"
-        android:layout_height="75dp"
-        app:shapeAppearanceOverlay="@style/curved"
-        android:contentDescription="@string/song_name"
-        android:src="@drawable/music_player_icon_slash_screen"
-        android:padding="5dp"/>
-
-    <TextView
-        android:id="@+id/songNameFV"
-        android:layout_width="80dp"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:scaleType="centerCrop"
+        app:shapeAppearanceOverlay="@style/curved"/>
+    <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:maxLines="2"
-        android:textColor="?colorOnPrimary"
-        android:text="@string/song_name"
-        android:gravity="center"
-        android:layout_marginTop="75dp"
-        android:padding="5dp"/>
-
-</com.google.android.material.card.MaterialCardView>
+        android:layout_weight="1"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="10dp"
+        android:orientation="vertical">
+        <TextView android:id="@+id/songNameFV" style="@style/TrackTitle"/>
+        <TextView android:id="@+id/songArtistFV" style="@style/TrackArtist"/>
+    </LinearLayout>
+    <ImageButton android:id="@+id/moreFV" style="@style/Control"
+            android:contentDescription="@string/more" app:tint="@color/ink_muted"
+            app:srcCompat="@drawable/more_icon"/>
+</LinearLayout>

@@ -13,3 +13,14 @@
 .externalNativeBuild
 .cxx
 local.properties
+*cookies*.txt
+keystore.properties
+signing.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+*.p12
+*.dpapi
+*.idsig
+/dist/

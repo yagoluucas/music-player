@@ -1,64 +1,57 @@
 package com.harshRajpurohit.musicPlayer
 
-import android.app.Activity
+import android.Manifest
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.media.MediaMetadataRetriever
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 
-class Utils {
-    fun getEmbeddedArt(path: String): Bitmap? {
-        val retriever = MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(path)
-            val art = retriever.embeddedPicture
-            if (art != null) BitmapFactory.decodeByteArray(art, 0, art.size) else null
-        } catch (e: Exception) {
-            null
-        } finally {
-            retriever.release()
-        }
-    }
+const val audioPermission = Manifest.permission.READ_EXTERNAL_STORAGE
 
-    /**
-     * Está função formata o nome do artista para ele servir como nome do album quando a música é baixada no Youtube DL
-     * Quando baixamos por lá o nome do artista não vem, por este motivo devemos formatar
-     */
-    fun formatAlbumNameYoutubeDl(artistName: String, musicName: String): String {
-        if(musicName.contains(" - ") || musicName.contains(" -- ")) {
-            return musicName.replaceAfter("-", "").replace("-", "").replaceFirst("^\\d+\\.\\s".toRegex(), "").trim()
-            // return musicName.contains("^\\d+\\.\\s").toString()
-        }
+fun Context.hasAudioAccess() =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+        ContextCompat.checkSelfPermission(this, audioPermission) == PackageManager.PERMISSION_GRANTED
 
-        if (artistName.isNotEmpty() && !artistName.contains("Unknown", true)) {
-            return artistName.replaceAfter(",", "").replace(",", "").replace(".", "")
-        }
+private val gson = Gson()
 
-        return "Desconhecido"
-    }
+fun Context.restoreLibrary() {
+    val prefs = getSharedPreferences("FAVOURITES", Context.MODE_PRIVATE)
+    val type = object : TypeToken<ArrayList<Music>>() {}.type
+    FavouriteActivity.favouriteSongs = runCatching {
+        gson.fromJson<ArrayList<Music>>(prefs.getString("FavouriteSongs", null), type)
+    }.getOrNull() ?: arrayListOf()
+    PlaylistActivity.musicPlaylist = runCatching {
+        gson.fromJson(prefs.getString("MusicPlaylist", null), MusicPlaylist::class.java)
+    }.getOrNull() ?: MusicPlaylist()
+}
 
-    fun formatNameMusic (musicName: String): String {
-        val youtubeTextSufix = """(?i)\s*[\(\[]?(official\s+video|video\soficial|lyric\s+video|lyrics|audio\s+
-            |official|vídeo\s+oficial|vídeo\s+clipe|remix|official audio|ao vivo|Official Music Video|live|hd|clipe oficial|feat\.?.*?|ft\.?.*?|prod\.?.*?)[)\]]?"""
-            .trimMargin().toRegex()
+fun Context.saveLibrary() {
+    getSharedPreferences("FAVOURITES", Context.MODE_PRIVATE).edit()
+        .putString("FavouriteSongs", gson.toJson(FavouriteActivity.favouriteSongs))
+        .putString("MusicPlaylist", gson.toJson(PlaylistActivity.musicPlaylist))
+        .apply()
+}
 
-        return musicName.replace(youtubeTextSufix, "").trim()
-    }
+fun Context.recentIds(): List<String> = getSharedPreferences("HISTORY", Context.MODE_PRIVATE)
+    .getString("tracks", null)?.split(',').orEmpty()
 
-    object ThemeHelper {
+fun Context.rememberTrack(id: String) {
+    if (id.toLongOrNull() == null) return
+    val ids = recentIds()
+    if (ids.firstOrNull() == id) return
+    getSharedPreferences("HISTORY", Context.MODE_PRIVATE).edit()
+        .putString("tracks", (listOf(id) + (ids - id)).take(10).joinToString(","))
+        .apply()
+}
 
-        private val currentThemeNav = arrayOf(
-            R.style.coolPinkNav,
-            R.style.coolBlueNav,
-            R.style.coolPurpleNav,
-            R.style.coolGreenNav,
-            R.style.coolBlackNav
-        )
-
-        fun applyNavigationTheme(activity: Activity) {
-            val themePrefs = activity.getSharedPreferences("THEMES", Context.MODE_PRIVATE)
-            val themeIndex = themePrefs.getInt("themeIndex", 0)
-            activity.setTheme(currentThemeNav[themeIndex])
-        }
+fun filterSongs(songs: List<Music>, query: String): ArrayList<Music> {
+    val term = query.trim()
+    return songs.filterTo(arrayListOf()) {
+        it.title.contains(term, true) || it.displayArtist.contains(term, true) || it.album.contains(term, true)
     }
 }
+
+fun Context.readTracks(order: Int): ArrayList<Music> =
+    if (hasAudioAccess()) DownloadStorage(this).tracks(order) else arrayListOf()

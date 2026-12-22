@@ -1,0 +1,17 @@
+<resources>
+    <string name="pla_create">Criar</string>
+    <string name="pla_empty">Sem músicas</string>
+    <string name="pla_duplicate">Já existe uma playlist com esse nome.</string>
+    <string name="pla_missing_name">Dê um nome à playlist.</string>
+    <string name="pla_clear">Limpar</string>
+    <string name="pla_clear_title">Remover todas as músicas da playlist?</string>
+    <string name="pla_delete">Excluir</string>
+    <string name="pla_delete_named">Excluir playlist %1$s</string>
+    <string name="pla_delete_title">Excluir “%1$s”?</string>
+    <string name="pla_files_kept">As músicas continuarão no dispositivo.</string>
+    <string name="pla_creator">Por %1$s</string>
+    <string name="pla_selected">Concluir · %1$s</string>
+    <string name="pla_add">Adicionar à playlist</string>
+    <string name="pla_remove">Remover da playlist</string>
+    <string name="pla_audio_access">Permita o acesso às músicas na Biblioteca para usar esta playlist.</string>
+</resources>

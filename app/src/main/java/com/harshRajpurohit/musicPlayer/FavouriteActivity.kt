@@ -1,56 +1,37 @@
 package com.harshRajpurohit.musicPlayer
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
 import androidx.appcompat.app.AppCompatActivity
-import androidx.recyclerview.widget.GridLayoutManager
+import androidx.core.view.isVisible
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.harshRajpurohit.musicPlayer.databinding.ActivityFavouriteBinding
 
 class FavouriteActivity : AppCompatActivity() {
-
     private lateinit var binding: ActivityFavouriteBinding
-    private lateinit var adapter: FavouriteAdapter
 
-    companion object{
-        var favouriteSongs: ArrayList<Music> = ArrayList()
-        var favouritesChanged: Boolean = false
+    companion object {
+        var favouriteSongs = arrayListOf<Music>()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         setTheme(MainActivity.currentTheme[MainActivity.themeIndex])
+        super.onCreate(savedInstanceState)
         binding = ActivityFavouriteBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        favouriteSongs = checkPlaylist(favouriteSongs)
-        binding.backBtnFA.setOnClickListener { finish() }
-        binding.favouriteRV.setHasFixedSize(true)
-        binding.favouriteRV.setItemViewCacheSize(13)
-        binding.favouriteRV.layoutManager = GridLayoutManager(this, 4)
-        adapter = FavouriteAdapter(this, favouriteSongs)
-        binding.favouriteRV.adapter = adapter
-
-        favouritesChanged = false
-
-        if(favouriteSongs.size < 1) binding.shuffleBtnFA.visibility = View.INVISIBLE
-
-        if(favouriteSongs.isNotEmpty()) binding.instructionFV.visibility = View.GONE
-
+        binding.favouriteRV.layoutManager = LinearLayoutManager(this)
         binding.shuffleBtnFA.setOnClickListener {
-            val intent = Intent(this, PlayerActivity::class.java)
-            intent.putExtra("index", 0)
-            intent.putExtra("class", "FavouriteShuffle")
-            startActivity(intent)
+            startActivity(Intent(this, PlayerActivity::class.java).putExtra("class", "FavouriteShuffle"))
         }
     }
 
-    @SuppressLint("NotifyDataSetChanged")
     override fun onResume() {
         super.onResume()
-        if(favouritesChanged) {
-            adapter.updateFavourites(favouriteSongs)
-            favouritesChanged = false
+        refreshDownloads {
+            val visible = favouriteSongs.downloadedOnly()
+            binding.favouriteRV.adapter = FavouriteAdapter(this, visible)
+            binding.shuffleBtnFA.isVisible = visible.isNotEmpty()
+            binding.instructionFV.isVisible = visible.isEmpty()
         }
     }
 }

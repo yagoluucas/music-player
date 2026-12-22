@@ -1,86 +1,86 @@
 package com.harshRajpurohit.musicPlayer
 
+import android.content.Intent
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.widget.Toast
+import android.view.inputmethod.EditorInfo
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.GridLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.harshRajpurohit.musicPlayer.databinding.ActivityPlaylistBinding
 import com.harshRajpurohit.musicPlayer.databinding.AddPlaylistDialogBinding
-import java.text.SimpleDateFormat
-import java.util.*
-import kotlin.collections.ArrayList
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 
 class PlaylistActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityPlaylistBinding
     private lateinit var adapter: PlaylistViewAdapter
 
-    companion object{
-        var musicPlaylist: MusicPlaylist = MusicPlaylist()
+    companion object {
+        var musicPlaylist = MusicPlaylist()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         setTheme(MainActivity.currentTheme[MainActivity.themeIndex])
+        super.onCreate(savedInstanceState)
         binding = ActivityPlaylistBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        binding.playlistRV.setHasFixedSize(true)
-        binding.playlistRV.setItemViewCacheSize(13)
-        binding.playlistRV.layoutManager = GridLayoutManager(this@PlaylistActivity, 2)
-        adapter = PlaylistViewAdapter(this, playlistList = musicPlaylist.ref)
+
+        adapter = PlaylistViewAdapter(this, musicPlaylist.ref) {
+            saveLibrary()
+            binding.instructionPA.isVisible = musicPlaylist.ref.isEmpty()
+        }
+        binding.playlistRV.layoutManager = GridLayoutManager(this, 2)
         binding.playlistRV.adapter = adapter
-        binding.backBtnPLA.setOnClickListener { finish() }
-        binding.addPlaylistBtn.setOnClickListener { customAlertDialog() }
-
-        if(musicPlaylist.ref.isNotEmpty()) binding.instructionPA.visibility = View.GONE
-    }
-    private fun customAlertDialog(){
-        val customDialog = LayoutInflater.from(this@PlaylistActivity).inflate(R.layout.add_playlist_dialog, binding.root, false)
-        val binder = AddPlaylistDialogBinding.bind(customDialog)
-        val builder = MaterialAlertDialogBuilder(this)
-        val dialog = builder.setView(customDialog)
-            .setTitle("Playlist Details")
-            .setPositiveButton("ADD"){ dialog, _ ->
-                val playlistName = binder.playlistName.text
-                val createdBy = binder.yourName.text
-                if(playlistName != null && createdBy != null)
-                    if(playlistName.isNotEmpty() && createdBy.isNotEmpty())
-                    {
-                        addPlaylist(playlistName.toString(), createdBy.toString())
-                    }
-                dialog.dismiss()
-            }.create()
-        dialog.show()
-        setDialogBtnBackground(this, dialog)
-
-    }
-    private fun addPlaylist(name: String, createdBy: String){
-        var playlistExists = false
-        for(i in musicPlaylist.ref) {
-            if (name == i.name){
-                playlistExists = true
-                break
-            }
-        }
-        if(playlistExists) Toast.makeText(this, "Playlist Exist!!", Toast.LENGTH_SHORT).show()
-        else {
-            val tempPlaylist = Playlist()
-            tempPlaylist.name = name
-            tempPlaylist.playlist = ArrayList()
-            tempPlaylist.createdBy = createdBy
-            val calendar = Calendar.getInstance().time
-            val sdf = SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH)
-            tempPlaylist.createdOn = sdf.format(calendar)
-            musicPlaylist.ref.add(tempPlaylist)
-            adapter.refreshPlaylist()
-        }
+        binding.addPlaylistBtn.setOnClickListener { showCreateDialog() }
     }
 
     override fun onResume() {
         super.onResume()
-        adapter.notifyDataSetChanged()
+        refreshDownloads {
+            adapter.refreshPlaylist()
+            binding.instructionPA.isVisible = musicPlaylist.ref.isEmpty()
+        }
+    }
+
+    private fun showCreateDialog() {
+        val fields = AddPlaylistDialogBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.new_playlist)
+            .setView(fields.root)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.pla_create, null)
+            .show()
+        val create = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        fields.playlistName.doAfterTextChanged { fields.nameInput.error = null }
+        fields.yourName.setOnEditorActionListener { _, action, _ ->
+            action == EditorInfo.IME_ACTION_DONE && create.performClick()
+        }
+        create.setOnClickListener {
+            val title = fields.playlistName.text.toString().trim()
+            when {
+                title.isEmpty() -> fields.nameInput.error = getString(R.string.pla_missing_name)
+                musicPlaylist.ref.any { it.name.equals(title, ignoreCase = true) } ->
+                    fields.nameInput.error = getString(R.string.pla_duplicate)
+                else -> {
+                    val dateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale("pt", "BR"))
+                    musicPlaylist.ref.add(Playlist().apply {
+                        name = title
+                        playlist = arrayListOf()
+                        createdBy = fields.yourName.text.toString().trim()
+                        createdOn = dateFormat.format(Date())
+                    })
+                    saveLibrary()
+                    dialog.dismiss()
+                    startActivity(Intent(this, PlaylistDetails::class.java).putExtra("index", musicPlaylist.ref.lastIndex))
+                    return@setOnClickListener
+                }
+            }
+            fields.playlistName.requestFocus()
+        }
     }
 }

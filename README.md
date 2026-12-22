@@ -1,0 +1,24 @@
+# Muusica para Android
+
+## Instalar no celular
+
+Abra a [versão mais recente](https://github.com/yagoluucas/music-player/releases/latest) no celular e baixe o arquivo `Muusica-<versão>.apk` em **Assets**. O app usa a distribuição limitada do Android e requer um aparelho autorizado. Para atualizar, instale sobre a versão anterior sem desinstalar.
+
+## Como entregar uma atualização
+
+A partir da versão 2.2.0, o Muusica consulta as [releases públicas do projeto](https://github.com/yagoluucas/music-player/releases) ao abrir. Para conferir a qualquer momento, toque em **Configurações → Verificar atualizações**. Se houver uma versão mais nova, toque em **Baixar APK**, abra o arquivo e confirme a atualização no Android. Mantenha a instalação atual para preservar a biblioteca e as playlists.
+
+1. Em `app/build.gradle.kts`, aumente o `versionCode` e o `versionName`. Para a primeira correção depois de 2.2.0, use `14` e `"2.2.1"`.
+2. Na raiz deste projeto, execute `.\gerar-apk.ps1` no PowerShell com o usuário do Windows que possui a chave original. O script compila, executa os testes, assina, confere o certificado e salva o arquivo em `dist`.
+3. No GitHub, [crie uma release](https://github.com/yagoluucas/music-player/releases/new) com a tag correspondente, por exemplo `v2.2.1`, e anexe o arquivo assinado `Muusica-2.2.1.apk` sem mudar o nome. Publique como versão estável mais recente. Um commit, um rascunho ou uma prévia não acionam o aviso.
+4. Confira no celular usando a opção em Configurações. A checagem automática ao abrir tem intervalo de seis horas. Com notificações permitidas, o Android também pode checar em segundo plano a cada doze horas, conforme a conexão e a bateria. Após reiniciar o celular, abra o Muusica para agendar as verificações novamente.
+
+O identificador `br.com.yagoluucas.muusica` e a assinatura precisam permanecer os mesmos. Guarde a chave privada e a senha em um backup protegido. A senha local usa a proteção da conta do Windows. Não publique chaves, senhas ou arquivos de cookies.
+
+## Biblioteca e downloads
+
+O app salva M4A em `Music/MinhasMusicas`. No Android 10 ou superior, consulta somente arquivos identificados pelo Android como criados pelo próprio app. Uma reinstalação pode perder esse vínculo. No Android 7 a 9, o app usa registros privados dos downloads. Para migrar arquivos anteriores nessas versões, confere a pasta, o padrão do nome e a data entre a instalação e a atualização. O Android antigo não fornece o autor do arquivo. A filtragem preserva os arquivos externos no aparelho.
+
+O Gradle obtém o [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) ao preparar o build e verifica o SHA-256 fixado. Para atualizar esse componente, revise `ytDlpVersion` e `ytDlpSha256` em `app/build.gradle.kts` junto com a próxima versão do APK. A sessão opcional do YouTube fica fora do backup do Android e pode ser removida em **Downloads → Opções avançadas**.
+
+Projeto baseado no Music Player de Harsh H. Rajpurohit.

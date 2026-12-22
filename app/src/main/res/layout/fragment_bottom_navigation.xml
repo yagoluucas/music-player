@@ -1,20 +1,18 @@
-<?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.bottomnavigation.BottomNavigationView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/bottomNavigationView"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
-
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/bottomNavigationView"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:minHeight="56dp"
-        android:background="@color/white"
-        android:elevation="8dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:menu="@menu/bottom_navigation_menu" />
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+    android:layout_height="wrap_content"
+    android:minHeight="64dp"
+    app:itemPaddingTop="11dp"
+    app:itemPaddingBottom="9dp"
+    android:background="@color/surface_base"
+    android:saveEnabled="false"
+    app:elevation="0dp"
+    app:labelVisibilityMode="labeled"
+    app:itemHorizontalTranslationEnabled="false"
+    app:itemTextAppearanceActive="@style/NavLabel"
+    app:itemTextAppearanceInactive="@style/NavLabel"
+    app:itemIconTint="@color/nav_item"
+    app:itemTextColor="@color/nav_item"
+    app:menu="@menu/bottom_navigation_menu"/>

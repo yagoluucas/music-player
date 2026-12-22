@@ -4,26 +4,32 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import androidx.lifecycle.Observer
 
-class ApplicationClass:Application() {
-    companion object{
+class ApplicationClass : Application() {
+    companion object {
         const val CHANNEL_ID = "MusicNotification"
         const val PLAY = "play"
         const val NEXT = "next"
         const val PREVIOUS = "previous"
         const val EXIT = "exit"
     }
+
     override fun onCreate() {
         super.onCreate()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O){
-            val notificationChannel = NotificationChannel(CHANNEL_ID, "Now Playing Song", NotificationManager.IMPORTANCE_HIGH)
-            notificationChannel.description = "Needed to Show Notification for Playing Song"
-            //for lockscreen -> test this and let me know.
-//            notificationChannel.importance = NotificationManager.IMPORTANCE_HIGH
-//            notificationChannel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        registerCoverLoader(this)
+        restoreLibrary()
+        MainActivity.themeIndex = getSharedPreferences("THEMES", MODE_PRIVATE)
+            .getInt("themeIndex", 4).coerceIn(MainActivity.currentTheme.indices)
 
-            val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            notificationManager.createNotificationChannel(notificationChannel)
+        // A single application-scoped observer also records changes made from the lock screen.
+        MusicService.playback.observeForever(Observer { state ->
+            if (state?.isPlaying == true) rememberTrack(state.track.id)
+        })
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Reprodução", NotificationManager.IMPORTANCE_LOW)
+            )
         }
     }
 }

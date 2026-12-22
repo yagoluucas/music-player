@@ -1,82 +1,69 @@
 package com.harshRajpurohit.musicPlayer
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
-import com.bumptech.glide.Glide
-import com.bumptech.glide.request.RequestOptions
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.harshRajpurohit.musicPlayer.databinding.FragmentNowPlayingBinding
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-class NowPlaying : Fragment() {
+class NowPlaying : Fragment(R.layout.fragment_now_playing) {
 
-    private val utils: Utils = Utils()
-    companion object{
-        @SuppressLint("StaticFieldLeak")
-        lateinit var binding: FragmentNowPlayingBinding
-    }
-
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
-        requireContext().theme.applyStyle(MainActivity.currentTheme[MainActivity.themeIndex], true)
-        val view = inflater.inflate(R.layout.fragment_now_playing, container, false)
-        binding = FragmentNowPlayingBinding.bind(view)
-        binding.root.visibility = View.INVISIBLE
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val binding = FragmentNowPlayingBinding.bind(view)
+        binding.root.isVisible = false
+        binding.songNameNP.isSelected = true
         binding.playPauseBtnNP.setOnClickListener {
-            if(PlayerActivity.isPlaying) pauseMusic() else playMusic()
+            PlayerActivity.musicService?.handlePlayPause()
         }
         binding.nextBtnNP.setOnClickListener {
-            setSongPosition(increment = true)
-            PlayerActivity.musicService!!.createMediaPlayer()
-            Glide.with(requireContext())
-                .load(PlayerActivity.musicListPA[PlayerActivity.songPosition].artUri)
-                .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop()).error(
-                    utils.getEmbeddedArt(PlayerActivity.musicListPA[PlayerActivity.songPosition].path)
-                )
-                .into(binding.songImgNP)
-            binding.songNameNP.text = PlayerActivity.musicListPA[PlayerActivity.songPosition].title
-            PlayerActivity.musicService!!.showNotification(R.drawable.pause_icon)
-            playMusic()
+            PlayerActivity.musicService?.prevNextSong(increment = true)
         }
         binding.root.setOnClickListener {
-            val intent = Intent(requireContext(), PlayerActivity::class.java)
-            intent.putExtra("index", PlayerActivity.songPosition)
-            intent.putExtra("class", "NowPlaying")
-            ContextCompat.startActivity(requireContext(), intent, null)
+            if (MusicService.playback.value == null) return@setOnClickListener
+            startActivity(Intent(requireContext(), PlayerActivity::class.java).apply {
+                putExtra("index", PlayerActivity.songPosition)
+                putExtra("class", "NowPlaying")
+            })
         }
-        return view
-    }
 
-    override fun onResume() {
-        super.onResume()
-        if(PlayerActivity.musicService != null){
-            binding.root.visibility = View.VISIBLE
-            binding.songNameNP.isSelected = true
-            Glide.with(requireContext())
-                .load(PlayerActivity.musicListPA[PlayerActivity.songPosition].artUri)
-                .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop())
-                .error(utils.getEmbeddedArt(PlayerActivity.musicListPA[PlayerActivity.songPosition].path))
-                .into(binding.songImgNP)
-            binding.songNameNP.text = PlayerActivity.musicListPA[PlayerActivity.songPosition].title
-            if(PlayerActivity.isPlaying) binding.playPauseBtnNP.setIconResource(R.drawable.pause_icon)
-            else binding.playPauseBtnNP.setIconResource(R.drawable.play_icon)
+        var displayed: Music? = null
+        var progress: Job? = null
+        MusicService.playback.observe(viewLifecycleOwner) { state ->
+            progress?.cancel()
+            binding.root.isVisible = state != null
+            if (state == null) return@observe
+
+            if (state.track != displayed) {
+                displayed = state.track
+                binding.songNameNP.text = state.track.title
+                binding.songArtistNP.text = state.track.displayArtist
+                binding.songImgNP.loadCover(state.track)
+            }
+            binding.playPauseBtnNP.setIconResource(
+                if (state.isPlaying) R.drawable.pause_icon else R.drawable.play_icon
+            )
+            binding.playPauseBtnNP.contentDescription = if (state.isPlaying) "Pausar" else "Reproduzir"
+
+            progress = viewLifecycleOwner.lifecycleScope.launch {
+                viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    do {
+                        val player = PlayerActivity.musicService?.mediaPlayer
+                        val duration = player?.duration ?: 0
+                        binding.progressNP.progress = if (player != null && duration > 0) {
+                            (player.currentPosition.toLong() * binding.progressNP.max / duration).toInt()
+                        } else 0
+                        if (!state.isPlaying) break
+                        delay(500L)
+                    } while (true)
+                }
+            }
         }
-    }
-
-    private fun playMusic(){
-        PlayerActivity.isPlaying = true
-        PlayerActivity.musicService!!.mediaPlayer!!.start()
-        binding.playPauseBtnNP.setIconResource(R.drawable.pause_icon)
-        PlayerActivity.musicService!!.showNotification(R.drawable.pause_icon)
-    }
-    private fun pauseMusic(){
-        PlayerActivity.isPlaying = false
-        PlayerActivity.musicService!!.mediaPlayer!!.pause()
-        binding.playPauseBtnNP.setIconResource(R.drawable.play_icon)
-        PlayerActivity.musicService!!.showNotification(R.drawable.play_icon)
     }
 }

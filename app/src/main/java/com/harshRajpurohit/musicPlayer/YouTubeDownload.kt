@@ -1,0 +1,163 @@
+package com.harshRajpurohit.musicPlayer
+
+import android.content.Context
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLException
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
+import java.io.File
+import java.io.IOException
+
+internal data class DownloadStatus(
+    val message: String = "",
+    val running: Boolean = false,
+    val progress: Int? = null,
+    val error: Boolean = false
+)
+
+/** Runs on the service's IO dispatcher. No Activity or View is kept alive by the job. */
+internal class YouTubeDownload(
+    private val context: Context,
+    private val report: (DownloadStatus) -> Unit
+) {
+    private val storage = DownloadStorage(context)
+
+    private fun status(message: String, progress: Int? = null) =
+        report(DownloadStatus(message, running = true, progress = progress))
+
+    suspend fun execute(link: YouTubeLink): DownloadStatus {
+        // The wrapper reuses any existing executable, including one left by the old updater.
+        val target = context.noBackupFilesDir.resolve(YoutubeDL.baseName)
+            .resolve(YoutubeDL.ytdlpDirName).resolve(YoutubeDL.ytdlpBin)
+        val verified = prepareDownloader(target, BuildConfig.YTDLP_SHA256) {
+            context.resources.openRawResource(R.raw.ytdlp)
+        }
+        if (!verified) {
+            return DownloadStatus(context.getString(R.string.download_integrity_error), error = true)
+        }
+        currentCoroutineContext().ensureActive()
+        YoutubeDL.init(context)
+        FFmpeg.init(context)
+        val ids = if (link.videoId != null) {
+            listOf(link.videoId)
+        } else {
+            status("Lendo a playlist…")
+            val request = request(requireNotNull(link.url(true)))
+                .addOption("--yes-playlist")
+                .addOption("--flat-playlist")
+                .addOption("--print", "%(id)s")
+            YouTubeLink.playlistTracks(runInterruptible { YoutubeDL.execute(request).out })
+        }
+        if (ids.isEmpty()) return DownloadStatus("Nenhuma música disponível na playlist.", error = true)
+
+        val existing = storage.existingIds()
+        var saved = 0
+        var skipped = 0
+        var lastError: String? = null
+        for ((index, id) in ids.withIndex()) {
+            currentCoroutineContext().ensureActive()
+            if (id in existing) {
+                skipped++
+                continue
+            }
+            val label = if (link.playlistId != null) "Música " + (index + 1) + " de " + ids.size
+                        else "Baixando música"
+            status(label)
+            try {
+                try {
+                    downloadTrack(id, label, embedCover = true)
+                } catch (failure: YoutubeDLException) {
+                    currentCoroutineContext().ensureActive()
+                    if (!isThumbnailFailure(failure.message)) throw failure
+                    status("Capa indisponível. Salvando somente o áudio…")
+                    downloadTrack(id, label, embedCover = false)
+                }
+                saved++
+            } catch (failure: YoutubeDLException) {
+                currentCoroutineContext().ensureActive()
+                lastError = downloadError(failure.message)
+                // One private or removed track shouldn't stop a whole playlist.
+                if (failure.message.orEmpty().contains("HTTP Error 429")) break
+            }
+        }
+        return downloadSummary(ids.size, saved, skipped, lastError)
+    }
+
+    private fun request(url: String) = YoutubeDLRequest(url).apply {
+        addOption("--ignore-config")
+        addOption("--no-update")
+        addOption("--no-remote-components")
+        addOption("--socket-timeout", 20)
+        addOption("--retries", 3)
+        if (context.youtubeSession.isFile) addOption("--cookies", context.youtubeSession.absolutePath)
+    }
+
+    private suspend fun downloadTrack(id: String, label: String, embedCover: Boolean) {
+        val work = File(context.cacheDir, "youtube-audio")
+        if (work.exists() && !work.deleteRecursively()) throw IOException()
+        if (!work.mkdirs()) throw IOException()
+        try {
+            val request = request("https://www.youtube.com/watch?v=$id").apply {
+                addOption("--no-playlist")
+                addOption("--match-filter", "!is_live")
+                addOption("-f", "bestaudio[ext=m4a]/bestaudio/best")
+                addOption("--extract-audio")
+                addOption("--audio-format", "m4a")
+                addOption("--audio-quality", "0")
+                addOption("--embed-metadata")
+                if (embedCover) {
+                    addOption("--embed-thumbnail")
+                    addOption("--convert-thumbnails", "jpg")
+                }
+                addOption("--windows-filenames")
+                addOption("--color", "never")
+                addOption("--newline")
+                addOption("--progress-template", "download:bytes:%(progress._percent_str)s")
+                addOption("-o", File(work, "%(title).120B [%(id)s].%(ext)s").absolutePath)
+            }
+            // Interrupting execute() stops its subprocess, even if the UI has gone away.
+            runInterruptible {
+                YoutubeDL.execute(request, null, false) { _, _, line ->
+                    downloadPercent(line)?.let { percent ->
+                        if (percent == 100) status("Preparando áudio…") else status(label, percent)
+                    }
+                }
+            }
+            currentCoroutineContext().ensureActive()
+            val audio = work.listFiles()?.singleOrNull {
+                it.name.endsWith("[$id].m4a") && it.isFile && it.length() > 0
+            } ?: throw YoutubeDLException("missing audio output")
+            status("Salvando na biblioteca…")
+            storage.publish(audio)
+        } finally {
+            work.deleteRecursively()
+        }
+    }
+}
+
+internal fun isThumbnailFailure(message: String?) = message.orEmpty().lineSequence().any { line ->
+    line.contains("ERROR:", ignoreCase = true) && line.contains("thumbnail", ignoreCase = true)
+}
+
+internal fun downloadPercent(line: String): Int? {
+    if (!line.startsWith("bytes:")) return null
+    return line.substringAfter(':').trim().removeSuffix("%").toFloatOrNull()
+        ?.takeIf { it in 0f..100f }?.toInt()
+}
+
+internal fun downloadSummary(total: Int, saved: Int, skipped: Int, lastError: String?): DownloadStatus {
+    val ready = saved + skipped
+    val message = when {
+        ready == 0 -> lastError ?: "Não foi possível baixar a música."
+        ready < total -> "$ready de $total na biblioteca. " + lastError.orEmpty()
+        total == 1 && saved == 0 -> "Esta música já está na biblioteca."
+        total == 1 -> "Música salva na biblioteca."
+        saved == 0 -> "Todas as músicas já estão na biblioteca."
+        saved == 1 -> "$total músicas na biblioteca • 1 nova"
+        else -> "$total músicas na biblioteca • $saved novas"
+    }
+    return DownloadStatus(message, error = ready < total)
+}

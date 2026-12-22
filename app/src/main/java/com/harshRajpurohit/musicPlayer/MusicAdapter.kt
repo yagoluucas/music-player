@@ -1,43 +1,45 @@
 package com.harshRajpurohit.musicPlayer
 
-import android.graphics.BitmapFactory
-import android.media.MediaMetadataRetriever
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.ColorDrawable
 import android.text.SpannableStringBuilder
-import android.text.format.DateUtils
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.text.bold
+import androidx.lifecycle.LifecycleOwner
 import androidx.recyclerview.widget.RecyclerView
-import com.bumptech.glide.Glide
-import com.bumptech.glide.request.RequestOptions
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
-import com.harshRajpurohit.musicPlayer.MusicAdapter.MyHolder
-import com.harshRajpurohit.musicPlayer.databinding.DetailsViewBinding
 import com.harshRajpurohit.musicPlayer.databinding.MoreFeaturesBinding
 import com.harshRajpurohit.musicPlayer.databinding.MusicViewBinding
 
-class MusicAdapter(private val context: Context, private var musicList: ArrayList<Music>, private val playlistDetails: Boolean = false,
-private val selectionActivity: Boolean = false)
-    : RecyclerView.Adapter<MyHolder>() {
+class MusicAdapter(
+    private val context: Context,
+    private var musicList: ArrayList<Music>,
+    private val playlistDetails: Boolean = false,
+    private val selectionActivity: Boolean = false,
+    private val onSelectionChanged: (Int) -> Unit = {}
+) : RecyclerView.Adapter<MusicAdapter.MyHolder>() {
 
-    private val utils: Utils = Utils()
+    class MyHolder(val binding: MusicViewBinding) : RecyclerView.ViewHolder(binding.root)
 
-    class MyHolder(binding: MusicViewBinding) : RecyclerView.ViewHolder(binding.root) {
-        val title = binding.songNameMV
-        val album = binding.songAlbumMV
-        val image = binding.imageMV
-        val duration = binding.songDuration
-        val root = binding.root
+    private var activeId: String? = null
+
+    init {
+        if (!selectionActivity && context is LifecycleOwner) {
+            MusicService.playback.observe(context) { playback ->
+                val previous = activeId
+                activeId = playback?.track?.id
+                if (previous != activeId) {
+                    musicList.forEachIndexed { index, song ->
+                        if (song.id == previous || song.id == activeId) notifyItemChanged(index)
+                    }
+                }
+            }
+        }
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MyHolder {
@@ -45,125 +47,110 @@ private val selectionActivity: Boolean = false)
     }
 
     override fun onBindViewHolder(holder: MyHolder, position: Int) {
-        holder.title.text = musicList[position].title
-        holder.album.text = musicList[position].album
-        holder.duration.text = formatDuration(musicList[position].duration)
-        val embeddedArt = utils.getEmbeddedArt(musicList[position].path)
-        Glide.with(context)
-            .load(embeddedArt)
-            .apply(RequestOptions().placeholder(R.drawable.music_player_icon_slash_screen).centerCrop())
-            .error(
-                R.drawable.music_player_icon_slash_screen
-            )
-            .into(holder.image)
+        val song = musicList[position]
+        val binding = holder.binding
+        binding.songNameMV.text = song.title
+        binding.songNameMV.setTextColor(
+            if (song.id == activeId) MaterialColors.getColor(binding.root, R.attr.themeColor)
+            else ContextCompat.getColor(context, R.color.ink)
+        )
+        binding.songAlbumMV.text = song.displayArtist
+        binding.songDuration.text = formatDuration(song.duration)
+        binding.imageMV.loadCover(song)
 
-        //for play next feature
-        if(!selectionActivity)
-            holder.root.setOnLongClickListener {
-                val customDialog = LayoutInflater.from(context).inflate(R.layout.more_features, holder.root, false)
-                val bindingMF = MoreFeaturesBinding.bind(customDialog)
-                val dialog = MaterialAlertDialogBuilder(context).setView(customDialog)
-                    .create()
-                dialog.show()
-                dialog.window?.setBackgroundDrawable(ColorDrawable(0x99000000.toInt()))
-
-                bindingMF.AddToPNBtn.setOnClickListener {
-                    try {
-                        if(PlayNext.playNextList.isEmpty()){
-                            PlayNext.playNextList.add(PlayerActivity.musicListPA[PlayerActivity.songPosition])
-                            PlayerActivity.songPosition = 0
-                        }
-
-                        PlayNext.playNextList.add(musicList[position])
-                        PlayerActivity.musicListPA = ArrayList()
-                        PlayerActivity.musicListPA.addAll(PlayNext.playNextList)
-                    }catch (e: Exception){
-                        Snackbar.make(context, holder.root,"Toque uma música primeiro", 3000).show()
-                    }
-                    dialog.dismiss()
-                }
-
-                bindingMF.infoBtn.setOnClickListener {
-                    dialog.dismiss()
-                    val detailsDialog = LayoutInflater.from(context).inflate(R.layout.details_view, bindingMF.root, false)
-                    val binder = DetailsViewBinding.bind(detailsDialog)
-                    binder.detailsTV.setTextColor(Color.WHITE)
-                    binder.root.setBackgroundColor(Color.TRANSPARENT)
-                    val dDialog = MaterialAlertDialogBuilder(context)
-//                        .setBackground(ColorDrawable(0x99000000.toInt()))
-                        .setView(detailsDialog)
-                        .setPositiveButton("OK"){self, _ -> self.dismiss()}
-                        .setCancelable(false)
-                        .create()
-                    dDialog.show()
-                    dDialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(Color.RED)
-                    setDialogBtnBackground(context, dDialog)
-                    dDialog.window?.setBackgroundDrawable(ColorDrawable(0x99000000.toInt()))
-                    val str = SpannableStringBuilder().bold { append("DETAILS\n\nName: ") }
-                        .append(musicList[position].title)
-                        .bold { append("\n\nDuration: ") }.append(DateUtils.formatElapsedTime(musicList[position].duration/1000))
-                        .bold { append("\n\nLocation: ") }.append(musicList[position].path)
-                    binder.detailsTV.text = str
-                }
-
-                return@setOnLongClickListener true
+        if (selectionActivity) {
+            val playlist = PlaylistActivity.musicPlaylist.ref[PlaylistDetails.currentPlaylistPos].playlist
+            fun updateCheckmark() {
+                val selected = playlist.any { it.id == song.id }
+                binding.moreMV.setImageResource(if (selected) R.drawable.check_icon else R.drawable.add_icon)
+                binding.moreMV.setColorFilter(
+                    if (selected) MaterialColors.getColor(binding.moreMV, R.attr.themeColor)
+                    else ContextCompat.getColor(context, R.color.ink)
+                )
+                binding.moreMV.contentDescription = context.getString(
+                    if (selected) R.string.pla_remove else R.string.pla_add
+                )
             }
-
-        when{
-            playlistDetails ->{
-                holder.root.setOnClickListener {
-                    sendIntent(ref = "PlaylistDetailsAdapter", pos = position)
-                }
+            updateCheckmark()
+            binding.root.setOnClickListener {
+                if (!playlist.removeAll { it.id == song.id }) playlist.add(song)
+                updateCheckmark()
+                onSelectionChanged(playlist.downloadedOnly().size)
             }
-            selectionActivity ->{
-                holder.root.setOnClickListener {
-                    if(addSong(musicList[position]))
-                        holder.root.setBackgroundColor(ContextCompat.getColor(context, R.color.cool_pink))
-                    else
-                        holder.root.setBackgroundColor(ContextCompat.getColor(context, R.color.white))
-
-                }
-            }
-            else ->{
-                holder.root.setOnClickListener {
-                    when{
-                    MainActivity.search -> sendIntent(ref = "MusicAdapterSearch", pos = position)
-                    musicList[position].id == PlayerActivity.nowPlayingId ->
-                        sendIntent(ref = "NowPlaying", pos = PlayerActivity.songPosition)
-                    else->sendIntent(ref="MusicAdapter", pos = position) } }
+            binding.moreMV.setOnClickListener { binding.root.performClick() }
+            return
         }
 
-         }
-    }
-
-    override fun getItemCount(): Int {
-        return musicList.size
-    }
-
-    fun updateMusicList(searchList : ArrayList<Music>){
-        musicList = ArrayList()
-        musicList.addAll(searchList)
-        notifyDataSetChanged()
-    }
-    private fun sendIntent(ref: String, pos: Int){
-        val intent = Intent(context, PlayerActivity::class.java)
-        intent.putExtra("index", pos)
-        intent.putExtra("class", ref)
-        ContextCompat.startActivity(context, intent, null)
-    }
-    private fun addSong(song: Music): Boolean{
-        PlaylistActivity.musicPlaylist.ref[PlaylistDetails.currentPlaylistPos].playlist.forEachIndexed { index, music ->
-            if(song.id == music.id){
-                PlaylistActivity.musicPlaylist.ref[PlaylistDetails.currentPlaylistPos].playlist.removeAt(index)
-                return false
-            }
+        binding.moreMV.setOnClickListener { showTrackOptions(binding.root, song) }
+        binding.root.setOnLongClickListener {
+            showTrackOptions(binding.root, song)
+            true
         }
-        PlaylistActivity.musicPlaylist.ref[PlaylistDetails.currentPlaylistPos].playlist.add(song)
-        return true
+        binding.root.setOnClickListener {
+            val index = holder.bindingAdapterPosition
+            if (index == RecyclerView.NO_POSITION) return@setOnClickListener
+            val source = when {
+                playlistDetails -> "PlaylistDetailsAdapter"
+                MainActivity.search -> "MusicAdapterSearch"
+                song.id == PlayerActivity.nowPlayingId -> "NowPlaying"
+                else -> "MusicAdapter"
+            }
+            context.startActivity(Intent(context, PlayerActivity::class.java).apply {
+                putExtra("index", if (source == "NowPlaying") PlayerActivity.songPosition else index)
+                putExtra("class", source)
+            })
+        }
     }
-    fun refreshPlaylist(){
-        musicList = ArrayList()
-        musicList = PlaylistActivity.musicPlaylist.ref[PlaylistDetails.currentPlaylistPos].playlist
+
+    override fun getItemCount(): Int = musicList.size
+
+    fun updateMusicList(searchList: ArrayList<Music>) {
+        musicList = ArrayList(searchList)
         notifyDataSetChanged()
+    }
+
+}
+
+internal fun showTrackOptions(anchor: View, song: Music, removeFromQueue: (() -> Unit)? = null) {
+    val context = anchor.context
+    val actions = MoreFeaturesBinding.inflate(LayoutInflater.from(context))
+    val dialog = MaterialAlertDialogBuilder(context)
+        .setTitle(song.title)
+        .setView(actions.root)
+        .show()
+    if (removeFromQueue != null) {
+        actions.AddToPNBtn.text = "Remover da fila"
+        actions.AddToPNBtn.setIconResource(R.drawable.remove_icon)
+    }
+    actions.AddToPNBtn.setOnClickListener {
+        dialog.dismiss()
+        if (removeFromQueue != null) {
+            removeFromQueue()
+            return@setOnClickListener
+        }
+        val current = MusicService.playback.value?.track
+        if (current == null) {
+            Snackbar.make(anchor, "Toque uma música primeiro", Snackbar.LENGTH_SHORT).show()
+            return@setOnClickListener
+        }
+        if (PlayNext.playNextList.isEmpty()) {
+            PlayNext.playNextList.add(current)
+            PlayerActivity.songPosition = 0
+        }
+        PlayNext.playNextList.add(song)
+        PlayerActivity.musicListPA = ArrayList(PlayNext.playNextList)
+        Snackbar.make(anchor, "Música adicionada à fila", Snackbar.LENGTH_SHORT).show()
+    }
+    actions.infoBtn.setOnClickListener {
+        dialog.dismiss()
+        val details = SpannableStringBuilder()
+            .bold { append("Artista\n") }.append(song.displayArtist)
+            .bold { append("\n\nDuração\n") }.append(formatDuration(song.duration))
+            .bold { append("\n\nArquivo\n") }.append(song.path)
+        MaterialAlertDialogBuilder(context)
+            .setTitle(song.title)
+            .setMessage(details)
+            .setPositiveButton("Fechar", null)
+            .show()
     }
 }

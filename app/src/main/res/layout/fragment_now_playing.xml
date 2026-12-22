@@ -1,57 +1,51 @@
-<?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    tools:context=".NowPlaying"
-    android:background="?attr/themeColor">
-
-    <com.google.android.material.imageview.ShapeableImageView
-        android:id="@+id/songImgNP"
-        android:layout_width="70dp"
-        android:layout_height="55dp"
-        android:layout_marginHorizontal="10dp"
-        android:layout_marginVertical="5dp"
-        app:shapeAppearanceOverlay="@style/curved"
-        android:src="@drawable/music_player_icon_slash_screen"/>
-
-    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-        android:id="@+id/nextBtnNP"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_alignParentEnd="true"
-        app:icon="@drawable/next_icon"
-        app:iconTint="@color/white"
-        android:backgroundTint="?attr/themeColor"
-        android:layout_centerVertical="true"
-        app:iconSize="40dp"
-        android:layout_marginEnd="10dp"/>
-
-    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-        android:id="@+id/playPauseBtnNP"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        app:icon="@drawable/play_icon"
-        app:iconTint="@color/white"
-        android:backgroundTint="?attr/themeColor"
-        android:layout_centerVertical="true"
-        app:iconSize="40dp"
-        android:layout_toStartOf="@id/nextBtnNP"
-        android:layout_marginHorizontal="5dp"/>
-    <TextView
-        android:id="@+id/songNameNP"
+    android:orientation="vertical"
+    android:layout_marginStart="12dp"
+    android:layout_marginEnd="12dp"
+    android:layout_marginTop="6dp"
+    android:background="@drawable/dock_background"
+    android:foreground="?attr/selectableItemBackground">
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:text="@string/song_name"
-        android:textSize="18sp"
-        android:textColor="@color/white"
-        android:textStyle="bold"
-        android:gravity="center"
-        android:layout_toStartOf="@id/playPauseBtnNP"
-        android:layout_toEndOf="@id/songImgNP"
-        android:ellipsize="marquee"
-        android:marqueeRepeatLimit="marquee_forever"
-        android:singleLine="true"/>
-
-</RelativeLayout>
+        android:layout_height="wrap_content"
+        android:padding="8dp"
+        android:gravity="center_vertical">
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/songImgNP"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/curved"/>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView android:id="@+id/songNameNP" style="@style/TrackTitle" android:textSize="15sp"/>
+            <TextView android:id="@+id/songArtistNP" style="@style/TrackArtist" android:textSize="12sp"/>
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playPauseBtnNP" style="@style/Transport"
+            android:contentDescription="@string/play_pause"
+            app:backgroundTint="@android:color/transparent"
+            app:iconTint="@color/ink" app:icon="@drawable/play_icon" app:iconSize="30dp"/>
+        <ImageButton android:id="@+id/nextBtnNP" style="@style/Control"
+            android:contentDescription="@string/next" android:padding="10dp"
+            app:srcCompat="@drawable/next_icon"/>
+    </LinearLayout>
+    <ProgressBar
+        android:id="@+id/progressNP"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:progressBackgroundTint="#38FFFFFF"
+        android:progressTint="?attr/themeColor"
+        android:max="1000"/>
+</LinearLayout>

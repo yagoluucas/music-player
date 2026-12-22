@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_heading">Downloads</string>
+    <string name="download_subtitle">Salve o áudio do YouTube na sua biblioteca.</string>
+    <string name="download_track">Música</string>
+    <string name="download_playlist">Playlist inteira</string>
+    <string name="download_link_hint">Link do YouTube</string>
+    <string name="download_paste">Colar</string>
+    <string name="download_clear">Limpar</string>
+    <string name="download_start">Baixar música</string>
+    <string name="download_start_playlist">Baixar playlist</string>
+    <string name="download_stop">Cancelar</string>
+    <string name="download_destination">Music/MinhasMusicas</string>
+    <string name="download_format">M4A</string>
+    <string name="download_options">Opções avançadas</string>
+    <string name="download_integrity_error">Não foi possível verificar o componente de download. Procure atualizações do Muusica nas Configurações.</string>
+    <string name="download_import">Importar cookies.txt</string>
+    <string name="download_remove">Remover sessão</string>
+    <string name="download_session_info">Só importe o arquivo da sua conta se o YouTube pedir login. O app usará a sessão nos downloads até você removê-la. Não compartilhe esse arquivo.</string>
+    <string name="download_session_loaded">Sessão do YouTube ativa neste aparelho.</string>
+    <string name="download_missing_link">Cole um link de música ou playlist do YouTube.</string>
+    <string name="download_missing_list">Para baixar a playlist inteira, use um link que contenha a lista.</string>
+    <string name="download_missing_track">Cole o link de uma música ou selecione Playlist inteira.</string>
+    <string name="download_import_error">Selecione um arquivo de cookies do YouTube no formato Netscape.</string>
+    <string name="download_remove_error">Não foi possível remover a sessão.</string>
+    <string name="download_storage_denied">Autorize o acesso ao armazenamento para salvar músicas.</string>
+</resources>

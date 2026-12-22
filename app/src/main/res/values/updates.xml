@@ -1,0 +1,16 @@
+<resources>
+    <string name="check_update">Verificar atualizações</string>
+    <string name="updates_channel">Atualizações do Muusica</string>
+    <string name="update_checking">Consultando o GitHub…</string>
+    <string name="update_available">Muusica %1$s disponível</string>
+    <string name="update_notification">Toque para ver a atualização.</string>
+    <string name="update_note">Baixe o APK pelo GitHub. Depois, abra o arquivo e confirme a atualização no Android.</string>
+    <string name="download_update_apk">Baixar APK</string>
+    <string name="update_later">Agora não</string>
+    <string name="update_current">Você já tem a versão mais recente.</string>
+    <string name="update_no_release">Ainda não há uma versão publicada no GitHub.</string>
+    <string name="update_no_file">O APK desta versão ainda não está disponível.</string>
+    <string name="update_limit">O GitHub atingiu o limite de consultas. Tente mais tarde.</string>
+    <string name="update_failed">Não foi possível consultar o GitHub. Confira sua conexão e tente de novo.</string>
+    <string name="update_browser">Não foi possível abrir o link do GitHub.</string>
+</resources>

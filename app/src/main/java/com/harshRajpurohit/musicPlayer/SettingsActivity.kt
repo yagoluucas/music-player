@@ -1,75 +1,92 @@
 package com.harshRajpurohit.musicPlayer
 
-import android.graphics.Color
+import android.content.Context
+import android.content.Intent
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.widget.ImageButton
+import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.harshRajpurohit.musicPlayer.ReleaseChecker.Result
 import com.harshRajpurohit.musicPlayer.databinding.ActivitySettingsBinding
+import kotlinx.coroutines.launch
+
+fun Context.savedOrder() = getSharedPreferences("SORTING", Context.MODE_PRIVATE)
+    .getInt("sortOrder", 0).coerceIn(resources.getStringArray(R.array.sort_labels).indices)
+
+fun Context.selectOrder(after: () -> Unit) {
+    MaterialAlertDialogBuilder(this)
+        .setTitle(R.string.sort_by)
+        .setSingleChoiceItems(R.array.sort_labels, savedOrder()) { dialog, order ->
+            getSharedPreferences("SORTING", Context.MODE_PRIVATE).edit().putInt("sortOrder", order).apply()
+            dialog.dismiss()
+            after()
+        }.show()
+}
 
 class SettingsActivity : AppCompatActivity() {
-
-    lateinit var binding: ActivitySettingsBinding
-
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(MainActivity.currentTheme[MainActivity.themeIndex])
         super.onCreate(savedInstanceState)
-        setTheme(MainActivity.currentThemeNav[MainActivity.themeIndex])
-        binding = ActivitySettingsBinding.inflate(layoutInflater)
+        val binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        supportActionBar?.title = "Settings"
-        when(MainActivity.themeIndex){
-            0 -> binding.coolPinkTheme.setBackgroundColor(Color.YELLOW)
-            1 -> binding.coolBlueTheme.setBackgroundColor(Color.YELLOW)
-            2 -> binding.coolPurpleTheme.setBackgroundColor(Color.YELLOW)
-            3 -> binding.coolGreenTheme.setBackgroundColor(Color.YELLOW)
-            4 -> binding.coolBlackTheme.setBackgroundColor(Color.YELLOW)
+        binding.back.setOnClickListener { finish() }
+        binding.about.setOnClickListener { startActivity(Intent(this, AboutActivity::class.java)) }
+        binding.versionName.text = getString(R.string.version, BuildConfig.VERSION_NAME)
+        binding.checkUpdate.setOnClickListener { checkUpdate(binding) }
+        if (intent.getBooleanExtra(AppUpdates.CHECK_NOW, false)) {
+            intent.removeExtra(AppUpdates.CHECK_NOW)
+            checkUpdate(binding)
         }
-        binding.coolPinkTheme.setOnClickListener { saveTheme(0) }
-        binding.coolBlueTheme.setOnClickListener { saveTheme(1) }
-        binding.coolPurpleTheme.setOnClickListener { saveTheme(2) }
-        binding.coolGreenTheme.setOnClickListener { saveTheme(3) }
-        binding.coolBlackTheme.setOnClickListener { saveTheme(4) }
-        binding.versionName.text = setVersionDetails()
-        binding.sortBtn.setOnClickListener {
-            val menuList = arrayOf("Recently Added", "Song Title", "File Size")
-            var currentSort = MainActivity.sortOrder
-            val builder = MaterialAlertDialogBuilder(this)
-            builder.setTitle("Sorting")
-                .setPositiveButton("OK"){ _, _ ->
-                    val editor = getSharedPreferences("SORTING", MODE_PRIVATE).edit()
-                    editor.putInt("sortOrder", currentSort)
-                    editor.apply()
+        binding.sortBtn.setOnClickListener { selectOrder {} }
+        val colors = listOf(R.color.cool_pink, R.color.cool_blue, R.color.purple_500, R.color.cool_green, R.color.accent)
+        val names = listOf("Rosa", "Azul", "Lilás", "Menta", "Lima")
+        val size = (48 * resources.displayMetrics.density).toInt()
+        for (index in listOf(4, 3, 1, 2, 0)) {
+            val swatch = ImageButton(this).apply {
+                contentDescription = names[index]
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(getColor(colors[index]))
                 }
-                .setSingleChoiceItems(menuList, currentSort){ _,which->
-                    currentSort = which
+                if (MainActivity.themeIndex == index) {
+                    setImageResource(R.drawable.check_icon)
+                    setColorFilter(getColor(R.color.surface_base))
                 }
-            val customDialog = builder.create()
-            customDialog.show()
-
-            setDialogBtnBackground(this, customDialog)
-        }
-    }
-
-    private fun saveTheme(index: Int){
-        if(MainActivity.themeIndex != index){
-            val editor = getSharedPreferences("THEMES", MODE_PRIVATE).edit()
-            editor.putInt("themeIndex", index)
-            editor.apply()
-            val builder = MaterialAlertDialogBuilder(this)
-            builder.setTitle("Apply Theme")
-                .setMessage("Do you want to apply theme?")
-                .setPositiveButton("Yes"){ _, _ ->
-                    exitApplication()
+                setOnClickListener {
+                    MainActivity.themeIndex = index
+                    getSharedPreferences("THEMES", MODE_PRIVATE).edit().putInt("themeIndex", index).apply()
+                    recreate()
                 }
-                .setNegativeButton("No"){dialog, _ ->
-                    dialog.dismiss()
-                }
-            val customDialog = builder.create()
-            customDialog.show()
-
-            setDialogBtnBackground(this, customDialog)
+            }
+            binding.swatches.addView(swatch, LinearLayout.LayoutParams(size, size).apply { marginEnd = size / 6 })
         }
     }
-    private fun setVersionDetails():String{
-        return "Version Name: ${BuildConfig.VERSION_NAME}"
+
+    private fun checkUpdate(binding: ActivitySettingsBinding) {
+        binding.checkUpdate.isEnabled = false
+        binding.updateStatus.isVisible = true
+        binding.updateStatus.setText(R.string.update_checking)
+        lifecycleScope.launch {
+            val result = AppUpdates.check(this@SettingsActivity, manual = true)
+            lifecycle.withResumed {
+                binding.checkUpdate.isEnabled = true
+                binding.updateStatus.text = when (result) {
+                    is Result.Available -> {
+                        AppUpdates.prompt(this@SettingsActivity, result)
+                        getString(R.string.update_available, result.version)
+                    }
+                    Result.NoRelease -> getString(R.string.update_no_release)
+                    Result.MissingApk -> getString(R.string.update_no_file)
+                    Result.UpToDate -> getString(R.string.update_current)
+                    Result.RateLimited -> getString(R.string.update_limit)
+                    else -> getString(R.string.update_failed)
+                }
+            }
+        }
     }
 }

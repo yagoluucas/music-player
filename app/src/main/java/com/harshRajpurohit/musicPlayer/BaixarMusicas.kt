@@ -1,280 +1,192 @@
 package com.harshRajpurohit.musicPlayer
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
+import android.Manifest
+import android.content.ClipboardManager
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
-import android.os.Environment
-import android.util.Log
-import android.view.View
-import android.widget.Button
-import android.widget.ProgressBar
-import android.widget.TextView
+import android.view.inputmethod.EditorInfo
 import android.widget.Toast
-import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import com.yausername.ffmpeg.FFmpeg
-import com.yausername.youtubedl_android.YoutubeDL
-import com.yausername.youtubedl_android.YoutubeDLRequest
-import kotlinx.coroutines.CoroutineScope
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.harshRajpurohit.musicPlayer.databinding.ActivityBaixarMusicasBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.io.File
+import kotlinx.coroutines.withContext
 
 class BaixarMusicas : AppCompatActivity() {
+    private lateinit var binding: ActivityBaixarMusicasBinding
+    private var pendingUrl: String? = null
+    private var importing = false
+    private val requestPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val url = pendingUrl
+        pendingUrl = null
+        // Android 13+ allows foreground downloads even without notification permission.
+        if (granted || Build.VERSION.SDK_INT >= 33) {
+            if (url != null) DownloadService.start(this, url)
+        } else {
+            showError(R.string.download_storage_denied)
+        }
+    }
 
-    private lateinit var progressBar: ProgressBar
-    private lateinit var botaoBaixarMusicas: Button
-    private lateinit var urlLinkMusicaYoutTube: TextView
-    private lateinit var botaoAtualizarYTDL: Button
+    private val selectSession = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null || DownloadService.state.value.running) return@registerForActivityResult
+        lifecycleScope.launch {
+            importing = true
+            render(DownloadService.state.value)
+            val imported = withContext(Dispatchers.IO) {
+                runCatching { importSession(applicationContext, uri) }.isSuccess
+            }
+            importing = false
+            render(DownloadService.state.value)
+            renderSession()
+            if (!imported) Toast.makeText(this@BaixarMusicas, R.string.download_import_error, Toast.LENGTH_LONG).show()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(MainActivity.currentTheme[MainActivity.themeIndex])
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_baixar_musicas)
-        progressBar = findViewById<ProgressBar>(R.id.progressBar)
-
-
-        if (savedInstanceState == null) {
-            supportFragmentManager.beginTransaction()
-                .replace(R.id.bottom_nav_container, BottomNavigation())
-                .commit()
-        }
-
-        initYoutubeDL()
-        copiarCookieDosAssetsSeNecessario()
-
-        urlLinkMusicaYoutTube = findViewById(R.id.TextoLinkDaMusica)
-        botaoBaixarMusicas = findViewById(R.id.BotaoBaixarMusica)
-        botaoAtualizarYTDL = findViewById(R.id.BtnAtualizarYTDL)
-
-        botaoBaixarMusicas.setOnClickListener {
-            if (urlLinkMusicaYoutTube.text.length >= 1) {
-                baixarMusicaDoYoutube(urlLinkMusicaYoutTube.text.toString())
-            } else {
-                Toast.makeText(this, "Coloque o link de um vídeo do Youtube", Toast.LENGTH_LONG).show()
-            }
-        }
-
-        botaoAtualizarYTDL.setOnClickListener {
-            atualizarYoutubeDLEmBackground()
-        }
-    }
-
-    private fun baixarMusicaDoYoutube(urlVideo: String) {
-        CoroutineScope(Dispatchers.IO).launch {
-            runOnUiThread {
-                progressBar.visibility = View.VISIBLE
-                botaoBaixarMusicas.text = "Aguarde..."
-            }
-
-            try {
-                val downloadDir = File(
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                    "MinhasMusicas"
-                )
-
-                if (!downloadDir.exists()) {
-                    downloadDir.mkdirs()
+        binding = ActivityBaixarMusicasBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        pendingUrl = savedInstanceState?.getString("pendingUrl")
+        with(binding) {
+            link.doAfterTextChanged { text ->
+                linkError.isVisible = false
+                paste.setText(if (text.isNullOrEmpty()) R.string.download_paste else R.string.download_clear)
+                val parsed = YouTubeLink.parse(text.toString()) ?: return@doAfterTextChanged
+                when {
+                    parsed.videoId == null -> playlistMode.isChecked = true
+                    parsed.playlistId == null -> trackMode.isChecked = true
                 }
-
-                val cookieFile = File(filesDir, "cookies.txt")
-
-                try {
-                    // 1ª tentativa: sem cookie
-                    val requestSemCookie = criarRequest(urlVideo, downloadDir, null)
-                    YoutubeDL.getInstance().execute(requestSemCookie)
-
-                    runOnUiThread {
-                        botaoBaixarMusicas.text = "Baixar"
-                        urlLinkMusicaYoutTube.text = ""
-                        progressBar.visibility = View.GONE
-                        notifyMediaStore(downloadDir)
+            }
+            paste.setOnClickListener {
+                if (link.text.isNotEmpty()) {
+                    link.text.clear()
+                } else {
+                    val clip = getSystemService(ClipboardManager::class.java).primaryClip
+                    val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim()
+                    if (text.isNullOrBlank()) showError(R.string.download_missing_link)
+                    else link.setText(text)
+                }
+            }
+            modes.setOnCheckedChangeListener { _, _ ->
+                linkError.isVisible = false
+                render(DownloadService.state.value)
+            }
+            link.setOnEditorActionListener { _, action, _ ->
+                if (action == EditorInfo.IME_ACTION_DONE) {
+                    hideKeyboard()
+                    true
+                } else false
+            }
+            start.setOnClickListener {
+                if (DownloadService.state.value.running) DownloadService.cancel(this@BaixarMusicas)
+                else startDownload()
+            }
+            optionsToggle.setOnClickListener { showOptions(!options.isVisible) }
+            showOptions(savedInstanceState?.getBoolean("options") == true)
+            session.setOnClickListener {
+                if (youtubeSession.exists()) {
+                    if (!youtubeSession.delete()) {
+                        Toast.makeText(this@BaixarMusicas, R.string.download_remove_error, Toast.LENGTH_SHORT).show()
                     }
-                    showToast(this@BaixarMusicas, "Música baixada com sucesso!")
-
-                } catch (e: Exception) {
-                    Log.e("Download", "Falha sem cookie", e)
-
-                    val deveTentarComCookie = erroPareceExigirCookie(e.message)
-                    val cookieExiste = cookieFile.exists()
-
-                    Log.d("Cookie exite ?", cookieExiste.toString())
-                    Log.d("Deve tentar com cookie ?", deveTentarComCookie.toString())
-                    Log.d("Mensage", e.message.toString())
-
-                    if (deveTentarComCookie && cookieExiste) {
-                        try {
-                            Log.d("Download", "Tentando novamente com cookies.txt")
-
-                            val requestComCookie = criarRequest(urlVideo, downloadDir, cookieFile)
-                            YoutubeDL.getInstance().execute(requestComCookie)
-
-                            runOnUiThread {
-                                botaoBaixarMusicas.text = "Baixar"
-                                urlLinkMusicaYoutTube.text = ""
-                                progressBar.visibility = View.GONE
-                                notifyMediaStore(downloadDir)
-                            }
-                            showToast(this@BaixarMusicas, "Música baixada com sucesso com cookie!")
-
-                        } catch (e2: Exception) {
-                            Log.e("Download", "Falha também com cookie", e2)
-
-                            runOnUiThread {
-                                progressBar.visibility = View.GONE
-                                botaoBaixarMusicas.text = "Baixar"
-                                urlLinkMusicaYoutTube.text = ""
-                            }
-                            showToast(this@BaixarMusicas, "Erro ao baixar: ${e2.message}")
-                        }
-                    } else {
-                        val motivo = when {
-                            !cookieExiste && deveTentarComCookie ->
-                                "O vídeo parece exigir autenticação e o arquivo cookies.txt não foi encontrado."
-                            else ->
-                                e.message ?: "Erro desconhecido"
-                        }
-
-                        runOnUiThread {
-                            progressBar.visibility = View.GONE
-                            botaoBaixarMusicas.text = "Baixar"
-                            urlLinkMusicaYoutTube.text = ""
-                            showToast(this@BaixarMusicas, "Erro ao baixar: $motivo")
-                        }
-                    }
-                }
-
-            } catch (e: Exception) {
-                Log.e("Download", "Erro geral", e)
-
-                runOnUiThread {
-                    progressBar.visibility = View.GONE
-                    botaoBaixarMusicas.text = "Baixar"
-                    urlLinkMusicaYoutTube.text = ""
-                    showToast(this@BaixarMusicas, "Erro ao preparar download: ${e.message}")
+                    renderSession()
+                } else {
+                    selectSession.launch(arrayOf("text/*", "application/octet-stream"))
                 }
             }
         }
-    }
-
-    private fun initYoutubeDL() {
-        try {
-            YoutubeDL.getInstance().init(this)
-            FFmpeg.getInstance().init(this)
-            Log.d("YoutubeDL", "Inicializado com sucesso")
-        } catch (e: Exception) {
-            Log.e("YoutubeDL", "Erro ao inicializar YoutubeDL", e)
-            runOnUiThread {
-                Toast.makeText(
-                    this@BaixarMusicas,
-                    "Erro ao inicializar downloader: ${e.message}",
-                    Toast.LENGTH_LONG
-                ).show()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                renderSession()
+                DownloadService.state.collect(::render)
             }
         }
     }
 
-    private fun atualizarYoutubeDLEmBackground() {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                YoutubeDL.getInstance().updateYoutubeDL(
-                    this@BaixarMusicas,
-                    YoutubeDL.UpdateChannel.STABLE
-                )
-                Log.d("YoutubeDL", "Atualizado com sucesso")
-                showToast(this@BaixarMusicas, "Youtube DL Atualizado com sucesso")
-            } catch (e: Exception) {
-                Log.e("YoutubeDL", "Erro ao atualizar", e)
-                showToast(this@BaixarMusicas, "Erro ao atualizar")
-            }
-        }
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("pendingUrl", pendingUrl)
+        outState.putBoolean("options", binding.options.isVisible)
+        super.onSaveInstanceState(outState)
     }
 
-    private fun criarRequest(urlVideo: String, downloadDir: File, cookieFile: File? = null): YoutubeDLRequest {
-        val request = YoutubeDLRequest(urlVideo)
-
-        request.addOption("-f", "bestaudio/best")
-        request.addOption("--extract-audio")
-        request.addOption("--audio-format", "m4a")
-        request.addOption("--audio-quality", "0")
-        request.addOption("--no-playlist")
-        request.addOption("--add-metadata")
-        request.addOption("--verbose")
-        request.addOption("-o", "${downloadDir.absolutePath}/%(title)s.%(ext)s")
-        request.addOption("--write-thumbnail")
-        request.addOption("--embed-thumbnail")
-        request.addOption("--convert-thumbnails", "jpg")
-
-        if (cookieFile != null && cookieFile.exists()) {
-            request.addOption("--cookies", cookieFile.absolutePath)
-        }
-
-        return request
-    }
-
-    private fun copiarCookieDosAssetsSeNecessario() {
-        val destino = File(filesDir, "cookies.txt")
-
-        if (!destino.exists()) {
-            assets.open("cookies.txt").use { input ->
-                destino.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
-        }
-
-        Log.d("COOKIE", "Arquivo em: ${destino.absolutePath}")
-    }
-
-    private fun erroPareceExigirCookie(errorMessage: String?): Boolean {
-        if (errorMessage.isNullOrBlank()) return false
-
-        val msg = errorMessage
-            .lowercase()
-            .replace("\n", " ")
-            .replace("\r", " ")
-            .trim()
-
-        val termos = listOf(
-            "please sign in",
-            "sign in to confirm",
-            "use --cookies",
-            "cookies",
-            "login required",
-            "authentication",
-            "age-restricted",
-            "age restricted",
-            "confirm you're not a bot",
-            "not a bot",
-            "captcha",
-            "private video",
-            "members-only",
-            "members only",
-            "unavailable for authenticated users"
+    private fun startDownload() {
+        val link = YouTubeLink.parse(binding.link.text.toString())
+            ?: return showError(R.string.download_missing_link)
+        val playlist = binding.playlistMode.isChecked
+        val url = link.url(playlist) ?: return showError(
+            if (playlist) R.string.download_missing_list else R.string.download_missing_track
         )
-
-        return termos.any { msg.contains(it) }
-    }
-
-    private fun showToast(context: Context, toastText: String){
-        runOnUiThread {
-            Toast.makeText(
-                context,
-                toastText,
-                Toast.LENGTH_LONG
-            ).show()
+        binding.linkError.isVisible = false
+        hideKeyboard()
+        val prefs = getSharedPreferences("downloads", MODE_PRIVATE)
+        val permission = when {
+            Build.VERSION.SDK_INT <= Build.VERSION_CODES.P -> Manifest.permission.WRITE_EXTERNAL_STORAGE
+            Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("askedNotifications", false) ->
+                Manifest.permission.POST_NOTIFICATIONS
+            else -> null
         }
-    }
-
-    private fun notifyMediaStore(directory: File) {
-        directory.listFiles()?.forEach { file ->
-            if (file.isFile && file.extension.lowercase() in listOf("mp3", "m4a", "flac", "wav")) {
-                val intent = Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE)
-                intent.data = Uri.fromFile(file)
-                sendBroadcast(intent)
+        if (permission != null && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            pendingUrl = url
+            if (permission == Manifest.permission.POST_NOTIFICATIONS) {
+                prefs.edit().putBoolean("askedNotifications", true).apply()
             }
+            requestPermission.launch(permission)
+        } else {
+            DownloadService.start(this, url)
         }
+    }
+
+    private fun render(value: DownloadStatus) = with(binding) {
+        val enabled = !value.running && !importing
+        listOf(link, paste, trackMode, playlistMode, session).forEach {
+            it.isEnabled = enabled
+            it.alpha = if (enabled) 1f else 0.6f
+        }
+        start.isEnabled = !importing
+        start.setText(when {
+            value.running -> R.string.download_stop
+            playlistMode.isChecked -> R.string.download_start_playlist
+            else -> R.string.download_start
+        })
+        start.setIconResource(if (value.running) 0 else R.drawable.download_arrow)
+        statusPanel.isVisible = value.message.isNotBlank()
+        status.text = value.message + (value.progress?.let { "  •  $it%" } ?: "")
+        status.setTextColor(if (value.error) linkError.currentTextColor else getColor(R.color.ink))
+        progress.isVisible = value.running
+        progress.isIndeterminate = value.progress == null
+        value.progress?.let { progress.progress = it }
+        Unit
+    }
+
+    private fun renderSession() {
+        val hasSession = youtubeSession.isFile
+        binding.session.setText(if (hasSession) R.string.download_remove else R.string.download_import)
+        binding.sessionInfo.setText(if (hasSession) R.string.download_session_loaded else R.string.download_session_info)
+    }
+
+    private fun showOptions(visible: Boolean) {
+        binding.options.isVisible = visible
+        binding.chevron.rotation = if (visible) 180f else 0f
+    }
+
+    private fun hideKeyboard() {
+        binding.link.clearFocus()
+        WindowInsetsControllerCompat(window, binding.root).hide(WindowInsetsCompat.Type.ime())
+    }
+
+    private fun showError(message: Int) {
+        binding.linkError.setText(message)
+        binding.linkError.isVisible = true
     }
 }
