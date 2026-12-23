@@ -50,4 +50,9 @@
     <string name="lyrics_choice_restore_message">Remover a escolha manual e voltar à letra automática desta faixa?</string>
     <string name="lyrics_choice_select">Usar sem sincronização</string>
     <string name="lyrics_choice_save_error">Não foi possível salvar esta alteração.</string>
+    <string name="lyrics_search">Buscar nas letras salvas</string>
+    <string name="lyrics_search_hint">Música, artista, álbum ou trecho</string>
+    <string name="lyrics_empty">Nenhuma letra salva contém esse trecho. Abra a letra de uma música para salvá-la no aparelho.</string>
+    <string name="lyrics_track">%1$s · %2$s</string>
+    <string name="lyrics_excerpt">“%1$s”</string>
 </resources>

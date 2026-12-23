@@ -23,7 +23,17 @@
     </LinearLayout>
     <androidx.appcompat.widget.SearchView
         android:id="@+id/searchView" style="@style/SearchField"
-        app:iconifiedByDefault="false" app:queryHint="@string/search_song"/>
+        app:iconifiedByDefault="false" app:queryHint="@string/lyrics_search_hint"/>
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/searchLyrics"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:text="@string/lyrics_search"
+        android:textColor="@color/ink"
+        android:visibility="gone" />
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

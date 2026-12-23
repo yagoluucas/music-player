@@ -51,6 +51,9 @@ class MainActivity : AppCompatActivity() {
         showResults()
         loadMusic()
     }
+    private val lyricHits = LyricsHitsAdapter(deletion)
+    private var lyricsIndex = LyricsSearch()
+    private var lyricSearch: Job? = null
     private var observing = false
     private val appliedTheme = themeIndex
     private val mediaChanges = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -68,7 +71,7 @@ class MainActivity : AppCompatActivity() {
         binding.musicRV.layoutManager = LinearLayoutManager(this)
         header = LibraryHeaderBinding.inflate(layoutInflater, binding.musicRV, false)
         tracks = MusicAdapter(this, MusicListMA, deletion)
-        binding.musicRV.adapter = ConcatAdapter(HeaderAdapter(header), tracks)
+        binding.musicRV.adapter = ConcatAdapter(HeaderAdapter(header), tracks, lyricHits)
         binding.refreshLayout.setColorSchemeColors(MaterialColors.getColor(binding.root, R.attr.themeColor))
         binding.refreshLayout.setProgressBackgroundColorSchemeResource(R.color.surface_raised)
         binding.refreshLayout.setOnRefreshListener { loadMusic() }
@@ -77,6 +80,12 @@ class MainActivity : AppCompatActivity() {
         header.sort.setOnClickListener { selectOrder { loadMusic() } }
         header.shuffleBtn.setOnClickListener {
             startActivity(Intent(this, PlayerActivity::class.java).putExtra("class", "MainActivity"))
+        }
+        binding.searchLyrics.setOnCheckedChangeListener { _, _ ->
+            if (binding.searchView.query.isNotBlank()) {
+                showResults()
+                binding.musicRV.scrollToPosition(0)
+            }
         }
         binding.searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
@@ -108,6 +117,8 @@ class MainActivity : AppCompatActivity() {
         if (observing) contentResolver.unregisterContentObserver(mediaChanges)
         observing = false
         reload?.cancel()
+        lyricSearch?.cancel()
+        lyricsIndex = LyricsSearch()
         super.onStop()
     }
 
@@ -140,15 +151,23 @@ class MainActivity : AppCompatActivity() {
     private fun showResults() {
         val query = binding.searchView.query.toString().trim()
         search = query.isNotEmpty()
+        lyricSearch?.cancel()
+        lyricHits.submit(emptyList())
+        binding.searchView.isVisible = MusicListMA.isNotEmpty()
+        binding.searchLyrics.isVisible = search && MusicListMA.isNotEmpty()
+        if (!search) binding.searchLyrics.isChecked = false
+        header.sort.text = resources.getStringArray(R.array.sort_labels)[sortOrder]
+        if (binding.searchLyrics.isVisible && binding.searchLyrics.isChecked) {
+            searchLyrics(query)
+            return
+        }
         musicListSearch = if (search) filterSongs(MusicListMA, query) else arrayListOf()
         val list = if (search) musicListSearch else MusicListMA
         tracks.updateMusicList(list)
         binding.refreshLayout.isRefreshing = false
         binding.emptyState.isVisible = list.isEmpty()
         binding.refreshLayout.isVisible = list.isNotEmpty()
-        binding.searchView.isVisible = MusicListMA.isNotEmpty()
         header.songHeading.setText(if (search) R.string.results else R.string.songs)
-        header.sort.text = resources.getStringArray(R.array.sort_labels)[sortOrder]
         header.shuffleBtn.isVisible = !search
         showHistory()
         if (list.isNotEmpty()) return
@@ -166,6 +185,29 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this, BaixarMusicas::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             }
             else -> empty(R.string.no_results, R.string.try_search, R.string.clear_search) {
+                binding.searchView.setQuery("", false)
+            }
+        }
+    }
+
+    private fun searchLyrics(query: String) {
+        musicListSearch = arrayListOf()
+        tracks.updateMusicList(musicListSearch)
+        header.songHeading.setText(R.string.results)
+        header.shuffleBtn.isVisible = false
+        header.history.isVisible = false
+        binding.emptyState.isVisible = false
+        binding.refreshLayout.isVisible = true
+        binding.refreshLayout.isRefreshing = true
+        val library = MusicListMA.toList()
+        lyricSearch = lifecycleScope.launch {
+            delay(250)
+            val hits = LyricsRepository.searchSaved(this@MainActivity, lyricsIndex, library, query)
+            lyricHits.submit(hits)
+            binding.refreshLayout.isRefreshing = false
+            binding.refreshLayout.isVisible = hits.isNotEmpty()
+            binding.emptyState.isVisible = hits.isEmpty()
+            if (hits.isEmpty()) empty(R.string.no_results, R.string.lyrics_empty, R.string.clear_search) {
                 binding.searchView.setQuery("", false)
             }
         }

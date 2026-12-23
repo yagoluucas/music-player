@@ -40,6 +40,12 @@ internal object LyricsRepository {
         store.choiceFile(directory(context), track).isFile
     }
 
+    suspend fun searchSaved(context: Context, index: LyricsSearch, tracks: List<Music>, term: String) =
+        withContext(Dispatchers.IO) {
+            val cache = directory(context)
+            index.find(tracks, term, { store.cached(cache, it) }, { offsetMs(context, it) })
+        }
+
     fun offsetMs(context: Context, track: Music): Int =
         context.getSharedPreferences("lyrics_offsets", Context.MODE_PRIVATE)
             .getInt(track.lyricsKey(), 0).coerceIn(-MAX_OFFSET_MS, MAX_OFFSET_MS)
@@ -91,7 +97,7 @@ internal class LyricsStore(private val client: Lrclib = Lrclib()) {
 
     fun choiceFile(directory: File, track: Music) = File(directory, track.lyricsKey() + ".chosen.json")
 
-    private fun cached(directory: File, key: String): LyricsResult? =
+    fun cached(directory: File, key: String): LyricsResult? =
         cached(File(directory, "$key.chosen.json")) ?: cached(File(directory, "$key.json"))
 
     /** Called from IO. Cached results never wait behind a network request. */
