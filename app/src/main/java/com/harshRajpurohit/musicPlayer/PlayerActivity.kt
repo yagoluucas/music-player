@@ -85,6 +85,12 @@ class PlayerActivity : AppCompatActivity() {
     private fun openRequest(request: Intent) {
         val source = request.getStringExtra("class")
         val tracks = when (source) {
+            "Selection" -> {
+                val selection = PlaySelection.take(request.getStringExtra("selectionToken")) ?: return finish()
+                playQueue(selection.tracks, selection.index, shuffle = false, keepQueue = false,
+                    positionMs = selection.positionMs)
+                return
+            }
             "NowPlaying" -> {
                 if (MusicService.playback.value == null) finish()
                 return
@@ -103,14 +109,16 @@ class PlayerActivity : AppCompatActivity() {
         playQueue(if (shuffle) tracks.shuffled() else tracks, index, shuffle, keepQueue = source == "PlayNext")
     }
 
-    private fun playQueue(tracks: List<Music>, index: Int, shuffle: Boolean, keepQueue: Boolean) {
+    private fun playQueue(
+        tracks: List<Music>, index: Int, shuffle: Boolean, keepQueue: Boolean, positionMs: Int = 0
+    ) {
         val track = tracks.getOrNull(index)
         if (track == null) {
             message("Nenhuma música disponível.")
             finish()
             return
         }
-        if (!MusicService.start(this)) {
+        if (!MusicService.start(this, positionMs)) {
             finish()
             return
         }
@@ -121,7 +129,7 @@ class PlayerActivity : AppCompatActivity() {
             shuffled = shuffle
             PlayNext.playNextList = arrayListOf()
         }
-        MusicService.queueChanged(position = 0)
+        MusicService.queueChanged(position = positionMs)
     }
 
     private fun setupControls() = with(binding) {
