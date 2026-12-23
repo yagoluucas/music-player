@@ -1,7 +1,6 @@
 package com.harshRajpurohit.musicPlayer
 
 import android.content.Context
-import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -10,21 +9,10 @@ import android.util.LruCache
 
 internal object PreviousLibrary {
     private const val AUTHORITY = "com.android.externalstorage.documents"
-    val folderUri: Uri get() = DocumentsContract.buildDocumentUri(AUTHORITY, OLD_FOLDER_ID)
 
     private fun matches(uri: Uri) =
         uri.authority == AUTHORITY &&
             DocumentsContract.isTreeUri(uri) && DocumentsContract.getTreeDocumentId(uri) == OLD_FOLDER_ID
-
-    fun connect(context: Context, uri: Uri): Boolean {
-        if (!matches(uri)) return false
-        return try {
-            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            true
-        } catch (_: SecurityException) {
-            false
-        }
-    }
 
     private data class Key(val uri: Uri, val modified: Long, val size: Long)
     private val cache = LruCache<Key, Music>(2000)
