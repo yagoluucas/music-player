@@ -1,0 +1,80 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@color/surface_base">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:paddingHorizontal="8dp"
+        android:paddingTop="14dp" android:paddingBottom="12dp">
+        <ImageButton android:id="@+id/back" style="@style/Control"
+            android:contentDescription="@string/back_btn" app:srcCompat="@drawable/back_icon"/>
+        <TextView style="@style/ScreenTitle" android:text="@string/listening_title" android:textSize="23sp"/>
+        <ImageButton android:id="@+id/manage" style="@style/Control"
+            android:contentDescription="@string/listening_manage" app:srcCompat="@drawable/more_icon"/>
+    </LinearLayout>
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingBottom="24dp">
+            <TextView android:id="@+id/paused" style="@style/ListenNote"
+                android:textColor="?attr/themeColor" android:visibility="gone"
+                android:text="@string/listening_paused"/>
+            <LinearLayout android:id="@+id/intro" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <TextView style="@style/ListenSection" android:text="@string/listening_intro"/>
+                <TextView style="@style/ListenNote" android:text="@string/listening_explanation"/>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/enable" style="@style/Primary" android:layout_margin="20dp"
+                    android:text="@string/listening_enable"/>
+            </LinearLayout>
+            <HorizontalScrollView android:id="@+id/ranges" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:scrollbars="none" android:visibility="gone">
+                <com.google.android.material.chip.ChipGroup android:id="@+id/period"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:paddingStart="20dp" android:paddingEnd="20dp"
+                    app:selectionRequired="true" app:singleSelection="true" app:singleLine="true">
+                    <com.google.android.material.chip.Chip android:id="@+id/today" style="@style/PeriodChoice" android:text="@string/listening_today"/>
+                    <com.google.android.material.chip.Chip android:id="@+id/week" style="@style/PeriodChoice" android:text="@string/listening_week"/>
+                    <com.google.android.material.chip.Chip android:id="@+id/month" style="@style/PeriodChoice" android:text="@string/listening_month"/>
+                    <com.google.android.material.chip.Chip android:id="@+id/allTime" style="@style/PeriodChoice" android:text="@string/listening_all"/>
+                    <com.google.android.material.chip.Chip android:id="@+id/year" style="@style/PeriodChoice" android:text="@string/listening_year"/>
+                </com.google.android.material.chip.ChipGroup>
+            </HorizontalScrollView>
+            <TextView android:id="@+id/status" style="@style/ListenNote" android:accessibilityLiveRegion="polite"/>
+            <LinearLayout android:id="@+id/results" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:visibility="gone" android:orientation="vertical">
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="20dp" android:layout_marginTop="6dp"
+                    app:cardCornerRadius="18dp" app:cardElevation="0dp" app:cardBackgroundColor="@color/surface_card">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical" android:padding="18dp">
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                                android:layout_weight="1" android:orientation="vertical">
+                                <TextView android:id="@+id/plays" style="@style/ListenNumber"/>
+                                <TextView style="@style/TrackArtist" android:maxLines="3" android:text="@string/listening_plays"/>
+                            </LinearLayout>
+                            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                                android:layout_weight="1" android:orientation="vertical">
+                                <TextView android:id="@+id/unique" style="@style/ListenNumber"/>
+                                <TextView style="@style/TrackArtist" android:maxLines="3" android:text="@string/listening_unique"/>
+                            </LinearLayout>
+                        </LinearLayout>
+                        <TextView android:id="@+id/time" style="@style/TrackTitle" android:maxLines="3" android:layout_marginTop="16dp"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+                <TextView style="@style/ListenSection" android:text="@string/listening_most"/>
+                <TextView android:id="@+id/empty" style="@style/ListenNote" android:text="@string/listening_empty"/>
+                <LinearLayout android:id="@+id/ranking" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical"/>
+                <TextView android:id="@+id/artistsTitle" style="@style/ListenSection" android:text="@string/listening_artists"/>
+                <TextView android:id="@+id/artists" style="@style/ListenNote" android:lineSpacingExtra="6dp"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/mixes"
+                    style="@style/Secondary" android:text="@string/listening_mix" android:layout_margin="20dp"/>
+            </LinearLayout>
+            <TextView style="@style/ListenNote" android:text="@string/listening_rule"/>
+        </LinearLayout>
+    </ScrollView>
+    <include layout="@layout/playback_dock"/>
+</LinearLayout>

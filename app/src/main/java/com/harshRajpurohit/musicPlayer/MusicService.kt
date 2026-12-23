@@ -53,6 +53,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         private var store: PlaybackStore? = null
         private var starting = false
         private var pendingPosition = 0
+        private var restoreCounter = false
         private var finished = false
 
         // Restore only a paused dock. Audio focus, foreground service and
@@ -90,7 +91,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
             current.value = Playback(track, false, finished = finished)
         }
 
-        internal fun start(context: Context, position: Int = 0): Boolean {
+        internal fun start(context: Context, position: Int = 0, resume: Boolean = false): Boolean {
             try {
                 ContextCompat.startForegroundService(context, Intent(context, MusicService::class.java))
             } catch (_: SecurityException) {
@@ -102,6 +103,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
             }
             if (store == null) store = PlaybackStore(context.applicationContext)
             starting = true
+            restoreCounter = resume
             finished = false
             pendingPosition = position
             return true
@@ -113,7 +115,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
             else if (!starting && current.value != null) {
                 if (finished) {
                     if (start(context)) restartQueue()
-                } else start(context, pendingPosition)
+                } else start(context, pendingPosition, resume = true)
             }
         }
 
@@ -194,6 +196,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         }
     }
 
+    private val listening by lazy { ListeningRecorder(applicationContext) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var coverJob: Job? = null
     private var timerJob: Job? = null
@@ -233,15 +236,16 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         starting = false
         PlayerActivity.musicService = this
-        createMediaPlayer(startAtMs = pendingPosition)
+        createMediaPlayer(startAtMs = pendingPosition, resume = restoreCounter)
         return START_NOT_STICKY
     }
 
-    private fun createMediaPlayer(startPlaying: Boolean = true, startAtMs: Int = 0) {
+    private fun createMediaPlayer(startPlaying: Boolean = true, startAtMs: Int = 0, resume: Boolean = false) {
         val track = PlayerActivity.musicListPA.getOrNull(PlayerActivity.songPosition)
             ?: return stopPlayback()
 
         releasePlayer()
+        listening.prepare(track, track.duration, resume)
         pendingPosition = startAtMs
         playWhenReady = startPlaying
         PlayerActivity.nowPlayingId = track.id
@@ -272,7 +276,9 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
             player.setOnCompletionListener { completed ->
                 if (completed === mediaPlayer && PlayerActivity.isPlaying) {
                     if (PlayerActivity.repeatMode == RepeatMode.ONE) {
+                        listening.prepare(track, completed.duration.toLong())
                         completed.start()
+                        listening.start()
                         checkpoint(0)
                         updateSessionState()
                     } else {
@@ -410,14 +416,22 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         checkpoint(target)
     }
 
+    internal fun historyChanged(clear: Boolean = false) {
+        listening.sample(pause = true)
+        if (clear) current.value?.track?.let { listening.prepare(it, it.duration) }
+        if (PlayerActivity.isPlaying) listening.start()
+    }
+
     private fun publish(playing: Boolean) {
         val state = current.value ?: return
         PlayerActivity.isPlaying = playing && mediaPlayer != null
+        if (PlayerActivity.isPlaying) listening.start() else listening.sample(pause = true)
         checkpoint()
         checkpointJob?.cancel()
         if (PlayerActivity.isPlaying) checkpointJob = scope.launch {
             while (true) {
                 delay(5_000L)
+                listening.sample()
                 checkpoint()
             }
         }
@@ -500,6 +514,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
     }
 
     private fun releasePlayer() {
+        listening.release()
         checkpointJob?.cancel()
         coverJob?.cancel()
         cover = null
@@ -526,8 +541,8 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
 
     fun stopPlayback() {
         // Explicit Stop/Encerrar dismisses the saved session too.
-        store?.clear()
         clearPlayback()
+        store?.clear()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

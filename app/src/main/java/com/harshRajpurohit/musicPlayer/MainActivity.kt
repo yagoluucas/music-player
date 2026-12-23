@@ -75,7 +75,7 @@ class MainActivity : AppCompatActivity() {
         binding.refreshLayout.setColorSchemeColors(MaterialColors.getColor(binding.root, R.attr.themeColor))
         binding.refreshLayout.setProgressBackgroundColorSchemeResource(R.color.surface_raised)
         binding.refreshLayout.setOnRefreshListener { loadMusic() }
-        binding.settings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        binding.settings.setOnClickListener { showLibraryMenu(it) }
         binding.playNextBtn.setOnClickListener { startActivity(Intent(this, PlayNext::class.java)) }
         header.sort.setOnClickListener { selectOrder { loadMusic() } }
         header.shuffleBtn.setOnClickListener {

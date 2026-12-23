@@ -42,6 +42,9 @@ class SettingsActivity : AppCompatActivity() {
             intent.removeExtra(AppUpdates.CHECK_NOW)
             checkUpdate(binding)
         }
+        binding.shuffleMode.setOnClickListener { showShuffleSettings() }
+        binding.listening.setOnClickListener { startActivity(Intent(this, ListeningActivity::class.java)) }
+        binding.lyricsPrivacy.setOnClickListener { showLyricsPrivacy(this) }
         binding.sortBtn.setOnClickListener { selectOrder {} }
         val colors = listOf(R.color.cool_pink, R.color.cool_blue, R.color.purple_500, R.color.cool_green, R.color.accent)
         val names = listOf("Rosa", "Azul", "Lilás", "Menta", "Lima")

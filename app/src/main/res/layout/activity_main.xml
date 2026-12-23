@@ -18,8 +18,8 @@
             android:contentDescription="@string/play_next"
             app:srcCompat="@drawable/play_next_icon"/>
         <ImageButton android:id="@+id/settings" style="@style/Control"
-            android:contentDescription="@string/settings"
-            app:srcCompat="@drawable/settings_icon"/>
+            android:contentDescription="@string/library_actions"
+            app:srcCompat="@drawable/more_icon"/>
     </LinearLayout>
     <androidx.appcompat.widget.SearchView
         android:id="@+id/searchView" style="@style/SearchField"

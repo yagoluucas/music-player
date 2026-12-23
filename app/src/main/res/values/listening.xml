@@ -1,0 +1,68 @@
+<resources>
+    <string name="library_actions">Menu da Biblioteca</string>
+    <string name="listening_title">Estatísticas</string>
+    <string name="listening_settings">Estatísticas e histórico</string>
+    <string name="listening_mix">Meus mixes</string>
+    <string name="listening_shuffle">Modo aleatório</string>
+    <string name="listening_lyrics">Letras e privacidade</string>
+    <string name="listening_today">Hoje</string>
+    <string name="listening_week">7 dias</string>
+    <string name="listening_month">30 dias</string>
+    <string name="listening_all">Tudo</string>
+    <string name="listening_year">Este ano</string>
+    <string name="listening_plays">Reproduções</string>
+    <string name="listening_unique">Músicas únicas</string>
+    <string name="listening_most">Mais ouvidas</string>
+    <string name="listening_artists">Artistas mais ouvidos</string>
+    <string name="listening_duration">%1$d h %2$d min %3$d s ouvidos</string>
+    <string name="listening_empty">Ainda não há músicas suficientes neste período.</string>
+    <string name="listening_unavailable">Não foi possível acessar o histórico local.</string>
+    <string name="listening_intro">Quer acompanhar o que você ouve?</string>
+    <string name="listening_explanation">Ao ativar, o Muusica começa a guardar no aparelho o tempo ouvido e a quantidade de reproduções por música e por dia. Você pode pausar ou apagar o histórico aqui.</string>
+    <string name="listening_rule">Conta uma vez após 30 segundos ou metade da faixa, o que vier primeiro. O tempo inclui trechos mais curtos. Os rankings mostram só músicas disponíveis.</string>
+    <string name="listening_enable">Ativar estatísticas</string>
+    <string name="listening_pause">Pausar histórico</string>
+    <string name="listening_resume">Retomar histórico</string>
+    <string name="listening_paused">Histórico pausado. As próximas músicas não aparecerão nas estatísticas nem nas recentes.</string>
+    <string name="listening_erase">Apagar histórico</string>
+    <string name="listening_confirm">Isso apaga as estatísticas e a lista de músicas recentes neste aparelho. Os arquivos, a fila, os favoritos e as playlists ficam intactos.</string>
+    <string name="listening_done">Histórico apagado.</string>
+    <string name="listening_since">Registros locais desde %1$s</string>
+    <string name="listening_manage">Gerenciar histórico</string>
+    <string-array name="listening_mixes">
+        <item>Mais ouvidas nos últimos 30 dias</item>
+        <item>Redescobrir as que ouvi há mais tempo</item>
+        <item>Baixei e ainda não ouvi desde a ativação</item>
+        <item>Até 30 min de favoritas pouco ouvidas</item>
+    </string-array>
+    <style name="ListenNumber" parent="TrackTitle">
+        <item name="android:textColor">?attr/themeColor</item>
+        <item name="android:textSize">30sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="ListenSection" parent="TrackTitle">
+        <item name="android:textSize">19sp</item>
+        <item name="android:layout_marginHorizontal">20dp</item>
+        <item name="android:layout_marginTop">20dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:maxLines">3</item>
+    </style>
+    <style name="ListenNote" parent="TrackArtist">
+        <item name="android:layout_marginHorizontal">20dp</item>
+        <item name="android:layout_marginVertical">8dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:maxLines">20</item>
+    </style>
+    <style name="ListenPreference" parent="TrackTitle">
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">58dp</item>
+        <item name="android:focusable">true</item>
+        <item name="android:maxLines">2</item>
+        <item name="drawableTint">@color/ink</item>
+    </style>
+    <style name="PeriodChoice" parent="Widget.MaterialComponents.Chip.Choice">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+    </style>
+</resources>

@@ -17,6 +17,7 @@ class ApplicationClass : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        prepareSessionStorage()
         registerCoverLoader(this)
         restoreLibrary()
         MainActivity.themeIndex = getSharedPreferences("THEMES", MODE_PRIVATE)
@@ -24,7 +25,7 @@ class ApplicationClass : Application() {
 
         // A single application-scoped observer also records changes made from the lock screen.
         MusicService.playback.observeForever(Observer { state ->
-            if (state?.isPlaying == true) rememberTrack(state.track.id)
+            if (!historyPaused && state?.isPlaying == true && PlayerActivity.isPlaying) rememberTrack(state.track.id)
         })
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(

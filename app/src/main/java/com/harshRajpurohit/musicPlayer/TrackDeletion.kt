@@ -204,6 +204,7 @@ private fun Context.forgetDeletedTrack(id: String) {
     PlayerActivity.musicListPA = queue.tracks
     PlayerActivity.songPosition = queue.position
     MusicService.onTrackDeleted(id)
+    ListeningHistory.forget(applicationContext, id)
 }
 
 internal fun removeSavedTrack(id: String, favourites: MutableList<Music>, playlists: List<Playlist>) {
