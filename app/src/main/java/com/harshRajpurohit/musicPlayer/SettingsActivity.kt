@@ -29,15 +29,6 @@ fun Context.selectOrder(after: () -> Unit) {
 }
 
 class SettingsActivity : AppCompatActivity() {
-    private val chooseFolder = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        if (uri == null) return@registerForActivityResult
-        if (PreviousLibrary.connect(this, uri)) finish()
-        else MaterialAlertDialogBuilder(this).setMessage(R.string.old_folder_hint)
-            .setPositiveButton(android.R.string.ok, null).show()
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(MainActivity.currentTheme[MainActivity.themeIndex])
         super.onCreate(savedInstanceState)
@@ -51,7 +42,6 @@ class SettingsActivity : AppCompatActivity() {
             intent.removeExtra(AppUpdates.CHECK_NOW)
             checkUpdate(binding)
         }
-        binding.oldMusic.setOnClickListener { chooseFolder.launch(PreviousLibrary.folderUri) }
         binding.sortBtn.setOnClickListener { selectOrder {} }
         val colors = listOf(R.color.cool_pink, R.color.cool_blue, R.color.purple_500, R.color.cool_green, R.color.accent)
         val names = listOf("Rosa", "Azul", "Lilás", "Menta", "Lima")

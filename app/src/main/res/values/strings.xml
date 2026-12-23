@@ -42,9 +42,7 @@
     <string name="favourite_note">Toque no coração ao ouvir uma música para salvá-la aqui.</string>
     <string name="playlist_note">Crie sua primeira playlist e escolha as músicas que quer ouvir juntas.</string>
     <string name="library_empty">Ainda não há músicas</string>
-    <string name="no_tracks">Baixe uma música ou abra Configurações → Recuperar músicas antigas.</string>
-    <string name="old_music">Recuperar músicas antigas</string>
-    <string name="old_folder_hint">Em Downloads, abra MinhasMusicas e toque em “Usar esta pasta”. O Muusica só vai ler os arquivos.</string>
+    <string name="no_tracks">Baixe uma música para começar sua biblioteca.</string>
     <string name="no_results">Nenhum resultado</string>
     <string name="try_search">Tente outro título, artista ou álbum.</string>
     <string name="need_permission">Acesse seus downloads</string>

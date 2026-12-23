@@ -25,16 +25,6 @@ internal object PreviousLibrary {
 
     fun matches(uri: Uri) = uri == treeUri
 
-    fun connect(context: Context, uri: Uri): Boolean {
-        if (!matches(uri)) return false
-        return try {
-            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            true
-        } catch (_: SecurityException) {
-            false
-        }
-    }
-
     /** Reconnect only the exact tree, after the user explicitly requests deletion. */
     fun acceptWriteGrant(context: Context, uri: Uri, flags: Int): Boolean {
         if (!matches(uri) || flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION == 0) return false
