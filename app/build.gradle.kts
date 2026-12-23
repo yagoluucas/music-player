@@ -120,3 +120,9 @@ dependencies {
 
     implementation ("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
 }
+
+android.testOptions.unitTests.isIncludeAndroidResources = true
+
+dependencies {
+    testImplementation("org.robolectric:robolectric:4.14.1")
+}
