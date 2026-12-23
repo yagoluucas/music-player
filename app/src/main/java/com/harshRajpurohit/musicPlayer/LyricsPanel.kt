@@ -29,6 +29,7 @@ internal class LyricsPanel(
     private var request: Job? = null
     private var timed: LyricsResult.Synced? = null
     private var offsetMs = 0
+    private val chooser = LyricsChooser(activity) { load() }
     private val back = activity.onBackPressedDispatcher.addCallback(activity, enabled = false) {
         if (ui.timing.isVisible) editTiming(false) else show(false)
     }
@@ -36,6 +37,8 @@ internal class LyricsPanel(
     fun bind() = with(ui) {
         player.lyricsBtnPA.setOnClickListener { show(!root.isVisible) }
         retry.setOnClickListener { load() }
+        choose.setOnClickListener { track?.let(chooser::show) }
+        options.setOnClickListener { track?.let(chooser::show) }
         lines.layoutManager = layout
         lines.itemAnimator = null
         lines.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -58,6 +61,7 @@ internal class LyricsPanel(
     }
 
     fun onTrackChanged(song: Music) {
+        chooser.cancel()
         track = song
         if (ui.root.isVisible) load()
     }
@@ -74,6 +78,7 @@ internal class LyricsPanel(
             iconTint = ColorStateList.valueOf(tint)
         }
         if (open) load() else {
+            chooser.cancel()
             request?.cancel()
             timed = null
             ui.lines.adapter = null
@@ -98,7 +103,10 @@ internal class LyricsPanel(
                 }
                 is LyricsResult.Plain -> display(result.text.lines())
                 LyricsResult.Instrumental -> notice(R.string.lyrics_instrumental)
-                LyricsResult.NotFound -> notice(R.string.lyrics_missing)
+                LyricsResult.NotFound -> notice(
+                    if (activity.lyricMode() == LyricMode.OFFLINE) R.string.lyrics_offline
+                    else R.string.lyrics_missing
+                )
                 LyricsResult.Unavailable -> notice(R.string.lyrics_unavailable)
             }
         }
@@ -112,6 +120,7 @@ internal class LyricsPanel(
         status.setText(message)
         loading.isVisible = message == R.string.lyrics_loading
         retry.isVisible = message == R.string.lyrics_unavailable
+        choose.isVisible = message == R.string.lyrics_missing || message == R.string.lyrics_instrumental
     }
 
     private fun display(text: List<String>) = with(ui) {

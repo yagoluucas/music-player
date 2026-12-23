@@ -44,6 +44,12 @@
                 android:textColor="?attr/themeColor"
                 android:text="@string/lyrics_retry"
                 android:visibility="gone" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/choose"
+                style="@style/LyricsAction"
+                android:textColor="?attr/themeColor"
+                android:text="@string/lyrics_choice"
+                android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>
 
@@ -72,6 +78,12 @@
             android:id="@+id/adjust"
             style="@style/LyricsAction"
             android:text="@string/lyrics_adjust" />
+        <ImageButton
+            android:id="@+id/options"
+            style="@style/Control"
+            android:contentDescription="@string/lyrics_choice"
+            app:srcCompat="@drawable/more_icon"
+            app:tint="@color/ink_muted" />
     </LinearLayout>
 
     <LinearLayout

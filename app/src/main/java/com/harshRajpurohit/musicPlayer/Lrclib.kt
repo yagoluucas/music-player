@@ -13,6 +13,7 @@ private val decoration = Regex(
     """(?i)\s*[\[(](?:(?:official\s+)?(?:music video|video|audio|visualizer|lyrics?|lyric video)|(?:vídeo|clipe|áudio) oficial|hd|4k|letra)[\])]\s*$"""
 )
 private val version = Regex("""(?i)^(live\b|ao vivo\b|remix\b|remaster|acoustic|instrumental)""")
+private val acoustic = Regex("""(?i)^ac[uú]stic[oa]\b""")
 private val channelSuffix = Regex("""(?i)(?:\s*-\s*topic|vevo)$""")
 private val separator = Regex("""\s+[-–—]\s+""")
 private val whitespace = Regex("""\s+""")
@@ -46,7 +47,8 @@ internal data class LyricsQuery(val title: String, val artist: String, val durat
     }
 
     companion object {
-        fun from(track: Music): LyricsQuery? {
+        // Keep the original parser as the default to preserve 2.4.0 cache keys.
+        fun from(track: Music, includeAcoustic: Boolean = false): LyricsQuery? {
             val name = track.title.cleanTitle()
             val parts = name.split(separator, limit = 2)
             val taggedArtist = track.artist.trim().replace(channelSuffix, "").trim()
@@ -54,14 +56,19 @@ internal data class LyricsQuery(val title: String, val artist: String, val durat
                 parts.size == 1 -> taggedArtist to name
                 parts[0].normalized() == taggedArtist.normalized() -> taggedArtist to parts[1]
                 parts[1].normalized() == taggedArtist.normalized() -> taggedArtist to parts[0]
-                version.containsMatchIn(parts[1]) -> taggedArtist to name
+                version.containsMatchIn(parts[1]) || (includeAcoustic && acoustic.containsMatchIn(parts[1])) ->
+                    taggedArtist to name
                 else -> parts[0] to parts[1]
             }
+            return validated(title, artist, track.duration)
+        }
+
+        fun validated(title: String, artist: String, durationMs: Long): LyricsQuery? {
             if (artist.normalized() in setOf("", "unknown", "desconhecido", "artistadesconhecido") ||
                 title.normalized().isEmpty() || artist.length > 200 || title.length > 300 ||
                 "://" in artist || "://" in title
             ) return null
-            return LyricsQuery(title, artist, track.duration)
+            return LyricsQuery(title, artist, durationMs)
         }
     }
 }
@@ -104,7 +111,7 @@ internal class Lrclib(
     private var retryAfter = 0L
 
     /** The repository serializes calls, including across downloads and the player. */
-    fun lookup(query: LyricsQuery): LyricsRecord? {
+    fun search(query: LyricsQuery): List<LyricsRecord> {
         if (System.currentTimeMillis() < retryAfter) throw IOException("LRCLIB rate limit")
         val request = open(query.url())
         try {
@@ -118,7 +125,7 @@ internal class Lrclib(
             }
             when (request.responseCode) {
                 200 -> Unit
-                404 -> return null
+                404 -> return emptyList()
                 429, 503 -> {
                     val seconds = request.getHeaderField("Retry-After")?.toLongOrNull()
                         ?.coerceIn(1L, Int.MAX_VALUE.toLong()) ?: 60L
@@ -143,7 +150,7 @@ internal class Lrclib(
             }
             val records = Gson().fromJson(body, Array<LyricsRecord>::class.java)
                 ?: throw IOException("Empty LRCLIB response")
-            return query.bestMatch(records.filterNotNull())
+            return records.filterNotNull()
         } finally {
             request.disconnect()
         }

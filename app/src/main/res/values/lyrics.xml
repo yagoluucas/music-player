@@ -33,4 +33,21 @@
         <item name="android:textSize">24sp</item>
         <item name="android:textColor">@color/ink</item>
     </style>
+    <string name="lyrics_privacy">Quando enviar título e artista ao LRCLIB?</string>
+    <string-array name="lyrics_modes">
+        <item>Só ao abrir a letra</item>
+        <item>Ao baixar a música e ao abrir a letra</item>
+        <item>Nunca · Só letras salvas</item>
+    </string-array>
+    <string name="lyrics_offline">Esta letra ainda não está salva. A busca online está desativada nas configurações.</string>
+    <string name="lyrics_choice">Escolher outra letra</string>
+    <string name="lyrics_choice_hint">A busca envia apenas título e artista ao LRCLIB. A letra escolhida fica salva sem sincronização e o nome da música continua igual.</string>
+    <string name="lyrics_choice_title">Título da música</string>
+    <string name="lyrics_choice_artist">Artista</string>
+    <string name="lyrics_choice_invalid">Preencha o título e o artista sem incluir links.</string>
+    <string name="lyrics_choice_search">Buscar</string>
+    <string name="lyrics_choice_restore">Restaurar</string>
+    <string name="lyrics_choice_restore_message">Remover a escolha manual e voltar à letra automática desta faixa?</string>
+    <string name="lyrics_choice_select">Usar sem sincronização</string>
+    <string name="lyrics_choice_save_error">Não foi possível salvar esta alteração.</string>
 </resources>
