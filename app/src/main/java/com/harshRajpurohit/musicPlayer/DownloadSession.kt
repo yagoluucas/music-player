@@ -61,16 +61,20 @@ private fun Context.storeSession(data: String) {
     }
 }
 
+// Never erase a valid legacy export on transient Keystore or filesystem failure.
+// The previous copy is private, excluded from backups and never passed to yt-dlp.
+internal fun migrateSession(source: File, target: File, persist: (String) -> Unit) {
+    if (!source.isFile) return
+    if (!target.isFile) persist(source.inputStream().use(::readYouTubeCookies))
+    if (target.isFile && target.length() > IV_LENGTH + 16) source.delete()
+}
+
 internal fun Context.prepareSessionStorage() {
     // A killed yt-dlp process may have left its private working copy behind.
     workingSession.delete()
     if (legacySession.exists()) CoroutineScope(Dispatchers.IO).launch {
         synchronized(sessionLock) {
-            if (legacySession.exists() && !encryptedSession.exists()) {
-                runCatching { storeSession(legacySession.inputStream().use(::readYouTubeCookies)) }
-            }
-            // If the export has become invalid the user must import it again.
-            legacySession.delete()
+            runCatching { migrateSession(legacySession, encryptedSession, ::storeSession) }
         }
     }
 }
@@ -100,6 +104,7 @@ internal suspend fun <T> Context.withDownloadSession(
     try {
         try {
             synchronized(sessionLock) {
+                migrateSession(legacySession, encryptedSession, ::storeSession)
                 file.writeBytes(openSession(encryptedSession.readBytes(), sessionKey()))
             }
         } catch (_: Exception) {
