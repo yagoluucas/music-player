@@ -12,8 +12,10 @@ internal class LyricsHitsAdapter(private val deletion: TrackDeletion) :
     private var hits = emptyList<LyricsHit>()
 
     fun submit(results: List<LyricsHit>) {
+        val previous = hits.size
         hits = results
-        notifyDataSetChanged()
+        if (previous > 0) notifyItemRangeRemoved(0, previous)
+        if (hits.isNotEmpty()) notifyItemRangeInserted(0, hits.size)
     }
 
     override fun getItemCount() = hits.size

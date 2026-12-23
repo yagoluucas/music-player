@@ -183,8 +183,8 @@ class ListeningActivity : AppCompatActivity() {
             val summary = withContext(Dispatchers.Default) { ListeningSummary(rows, tracks) }
             val seconds = summary.millis / 1000
             time.text = getString(R.string.listening_duration, seconds / 3600, seconds / 60 % 60, seconds % 60)
-            plays.text = summary.plays.toString()
-            unique.text = summary.unique.toString()
+            plays.text = getString(R.string.listening_count, summary.plays)
+            unique.text = getString(R.string.listening_count, summary.unique)
             if (refresh && results.isVisible && lastRanking == summary.top.take(10) && lastArtists == summary.artists.take(5)) {
                 return@launch
             }
@@ -198,14 +198,14 @@ class ListeningActivity : AppCompatActivity() {
                 row.imageMV.loadCover(song.track)
                 row.songNameMV.text = song.track.title
                 row.songAlbumMV.text = song.track.displayArtist
-                row.songDuration.text = song.plays.toString() + "×"
+                row.songDuration.text = getString(R.string.listening_frequency, song.plays)
                 row.moreMV.isVisible = false
                 row.root.setOnClickListener { playSelection(playlist, index) }
                 ranking.addView(row.root)
             }
             artistsTitle.isVisible = summary.artists.isNotEmpty()
             artists.isVisible = artistsTitle.isVisible
-            artists.text = summary.artists.take(5).joinToString("\n") { (name, count) -> "$name   ·   $count×" }
+            artists.text = summary.artists.take(5).joinToString("\n") { (name, count) -> getString(R.string.listening_artist_count, name, count) }
             results.isVisible = true
         }
     }

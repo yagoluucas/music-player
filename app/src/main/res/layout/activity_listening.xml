@@ -1,10 +1,10 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:background="@color/surface_base">
+    android:orientation="vertical">
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:gravity="center_vertical" android:paddingHorizontal="8dp"
+        android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="8dp"
         android:paddingTop="14dp" android:paddingBottom="12dp">
         <ImageButton android:id="@+id/back" style="@style/Control"
             android:contentDescription="@string/back_btn" app:srcCompat="@drawable/back_icon"/>
@@ -45,11 +45,12 @@
                 android:layout_height="wrap_content" android:visibility="gone" android:orientation="vertical">
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="20dp" android:layout_marginTop="6dp"
+                    android:layout_marginStart="20dp" android:layout_marginEnd="20dp" android:layout_marginTop="6dp"
                     app:cardCornerRadius="18dp" app:cardElevation="0dp" app:cardBackgroundColor="@color/surface_card">
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:orientation="vertical" android:padding="18dp">
-                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:baselineAligned="false">
                             <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
                                 android:layout_weight="1" android:orientation="vertical">
                                 <TextView android:id="@+id/plays" style="@style/ListenNumber"/>
