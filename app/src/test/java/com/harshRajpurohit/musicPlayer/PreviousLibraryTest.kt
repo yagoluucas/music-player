@@ -5,6 +5,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreviousLibraryTest {
+    @Test fun reconnectOnlyAfterEvidenceOfALostGrant() {
+        assertFalse(offerLibraryReconnect(true, true, sequenceOf("old:recuperada")))
+        assertFalse(offerLibraryReconnect(false, false, sequenceOf("1", "2")))
+        assertTrue(offerLibraryReconnect(false, true, emptySequence()))
+        assertTrue(offerLibraryReconnect(false, false, sequenceOf("old:recuperada")))
+    }
+
     @Test fun acceptsOldTitlesWithoutVideoId() {
         for (ext in listOf("m4a", "MP3", "flac", "wav")) {
             val name = "Artista - Música.$ext"

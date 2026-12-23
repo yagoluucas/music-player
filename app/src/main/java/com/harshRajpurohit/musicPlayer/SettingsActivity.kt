@@ -42,6 +42,7 @@ class SettingsActivity : AppCompatActivity() {
             intent.removeExtra(AppUpdates.CHECK_NOW)
             checkUpdate(binding)
         }
+        bindLibraryReconnect(binding.reconnect)
         binding.shuffleMode.setOnClickListener { showShuffleSettings() }
         binding.listening.setOnClickListener { startActivity(Intent(this, ListeningActivity::class.java)) }
         binding.lyricsPrivacy.setOnClickListener { showLyricsPrivacy(this) }

@@ -8,4 +8,8 @@
     <string name="delete_old_file_message">“%1$s” será apagada permanentemente e sairá dos favoritos, das playlists e da fila.\n\nDownloads/MinhasMusicas/%2$s</string>
     <string name="delete_file_changed">O arquivo mudou ou não está mais disponível. Atualize a biblioteca e tente de novo.</string>
     <string name="delete_unsupported">O Android não permite excluir este arquivo pelo app.</string>
+    <string name="old_reconnect">Reconectar músicas antigas</string>
+    <string name="old_reconnect_explanation">O Android perdeu o acesso à pasta anterior. Escolha Downloads → MinhasMusicas no armazenamento interno. O app guardará apenas a permissão de leitura.</string>
+    <string name="old_reconnected">Acesso restaurado. Volte à Biblioteca para conferir as músicas.</string>
+    <string name="old_reconnect_failed">O Android não concedeu acesso de leitura à pasta.</string>
 </resources>

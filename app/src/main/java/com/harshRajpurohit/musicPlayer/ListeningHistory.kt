@@ -48,9 +48,9 @@ internal object ListeningHistory {
                 // SQLite versions before Android 11 may not support UPSERT.
                 store.beginTransaction()
                 try {
-                    store.execSQL("INSERT OR IGNORE INTO daily VALUES (?,?,0,0)", arrayOf(day, id))
+                    store.execSQL("INSERT OR IGNORE INTO daily VALUES (?,?,0,0)", arrayOf<Any>(day, id))
                     store.execSQL("UPDATE daily SET plays=plays+?, millis=millis+? WHERE day=? AND track=?",
-                        arrayOf(delta.plays, delta.millis, day, id))
+                        arrayOf<Any>(delta.plays, delta.millis, day, id))
                     store.setTransactionSuccessful()
                 } finally {
                     store.endTransaction()

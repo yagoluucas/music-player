@@ -59,6 +59,8 @@ internal object PreviousLibrary {
         val resolver = context.contentResolver
         val tree = resolver.persistedUriPermissions.firstOrNull { it.isReadPermission && matches(it.uri) }
             ?.uri ?: return emptyList()
+        val prefs = context.getSharedPreferences("previous_library", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("used", false)) prefs.edit().putBoolean("used", true).apply()
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, OLD_FOLDER_ID)
         val result = mutableListOf<DownloadStorage.Entry>()
         try {

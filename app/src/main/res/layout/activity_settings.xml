@@ -47,6 +47,8 @@
             android:text="@string/listening_settings" app:drawableEndCompat="@drawable/equalizer_icon"/>
         <TextView android:id="@+id/lyricsPrivacy" style="@style/ListenPreference"
             android:text="@string/listening_lyrics" app:drawableEndCompat="@drawable/lyrics_icon"/>
+        <TextView android:id="@+id/reconnect" style="@style/ListenPreference" android:visibility="gone"
+            android:text="@string/old_reconnect" app:drawableEndCompat="@drawable/download_folder"/>
         <TextView android:id="@+id/about" style="@style/TrackTitle"
             android:background="?attr/selectableItemBackground"
             android:gravity="center_vertical" android:minHeight="58dp"
