@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.text.bold
 import androidx.lifecycle.LifecycleOwner
 import androidx.recyclerview.widget.RecyclerView
@@ -44,7 +45,18 @@ internal class MusicAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MyHolder {
-        return MyHolder(MusicViewBinding.inflate(LayoutInflater.from(context), parent, false))
+        val holder = MyHolder(MusicViewBinding.inflate(LayoutInflater.from(context), parent, false))
+        if (playlistDetails) {
+            for ((distance, label) in listOf(-1 to R.string.queue_move_up, 1 to R.string.queue_move_down)) {
+                ViewCompat.addAccessibilityAction(holder.itemView, context.getString(label)) { _, _ ->
+                    val from = holder.bindingAdapterPosition
+                    val moved = movePlaylistItem(from, from + distance)
+                    if (moved) context.saveLibrary()
+                    moved
+                }
+            }
+        }
+        return holder
     }
 
     override fun onBindViewHolder(holder: MyHolder, position: Int) {
@@ -58,7 +70,7 @@ internal class MusicAdapter(
         binding.songAlbumMV.text = song.displayArtist
         binding.songDuration.text = formatDuration(song.duration)
         binding.imageMV.loadCover(song)
-        binding.root.setOnLongClickListener {
+        if (!playlistDetails) binding.root.setOnLongClickListener {
             showTrackOptions(binding.root, song, deletion)
             true
         }
@@ -101,6 +113,14 @@ internal class MusicAdapter(
                 putExtra("class", source)
             })
         }
+    }
+
+    fun movePlaylistItem(from: Int, to: Int): Boolean {
+        if (!playlistDetails) return false
+        val playlist = PlaylistActivity.musicPlaylist.ref.getOrNull(PlaylistDetails.currentPlaylistPos) ?: return false
+        if (!playlist.playlist.moveVisibleTrack(musicList, MainActivity.downloadsById.keys, from, to)) return false
+        notifyItemMoved(from, to)
+        return true
     }
 
     override fun getItemCount(): Int = musicList.size

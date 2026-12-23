@@ -40,4 +40,23 @@ class QueueEditingTest {
         assertEquals(0, tracks.moveTrack(from = 2, to = 0, current = 2))
         assertEquals(listOf(a, a, b, c), tracks)
     }
+
+    @Test fun reorderingPreservesInaccessibleFilesAndDuplicatePositions() {
+        val saved = mutableListOf(a, x, b, a, x, c)
+        val visible = mutableListOf(a, b, a, c)
+        val available = setOf(a.id, b.id, c.id)
+        assertEquals(true, saved.moveVisibleTrack(visible, available, 3, 0))
+        assertEquals(listOf(c, a, b, a), visible)
+        assertEquals(listOf(c, x, a, b, x, a), saved)
+        assertEquals(true, saved.moveVisibleTrack(visible, available, 1, 2))
+        assertEquals(listOf(c, x, b, a, x, a), saved)
+    }
+
+    @Test fun staleVisibleListDoesNotOverwriteTheSavedPlaylist() {
+        val saved = mutableListOf(a, x, b)
+        val visible = mutableListOf(a, c)
+        assertEquals(false, saved.moveVisibleTrack(visible, setOf(a.id, b.id), 0, 1))
+        assertEquals(listOf(a, x, b), saved)
+        assertEquals(listOf(a, c), visible)
+    }
 }

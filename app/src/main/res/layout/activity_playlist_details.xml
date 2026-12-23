@@ -114,6 +114,18 @@
             app:iconSize="20dp" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/orderHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="8dp"
+        android:text="@string/queue_drag"
+        android:textColor="@color/ink_muted"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

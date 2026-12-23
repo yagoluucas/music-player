@@ -25,3 +25,16 @@ internal fun MutableList<Music>.enqueue(
     add(if (next) active + 1 else size, song)
     return active
 }
+
+// Reorder only the slots represented on screen. A folder grant may be temporarily
+// unavailable and a playlist can contain repeated entries for the same recording.
+internal fun MutableList<Music>.moveVisibleTrack(
+    visible: MutableList<Music>, availableIds: Set<String>, from: Int, to: Int
+): Boolean {
+    if (from !in visible.indices || to !in visible.indices || from == to) return false
+    val slots = indices.filter { this[it].id in availableIds }
+    if (slots.size != visible.size || slots.indices.any { this[slots[it]].id != visible[it].id }) return false
+    visible.add(to, visible.removeAt(from))
+    for (i in minOf(from, to)..maxOf(from, to)) this[slots[i]] = visible[i]
+    return true
+}
