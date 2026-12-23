@@ -20,6 +20,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withStarted
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.harshRajpurohit.musicPlayer.databinding.ActivityBaixarMusicasBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -139,11 +140,16 @@ class BaixarMusicas : AppCompatActivity() {
                     else -> startDownload()
                 }
             }
+            previewWithSession.setOnClickListener {
+                if (playlist.state.value !is PlaylistPreview.Failed || !hasYouTubeSession) return@setOnClickListener
+                val parsed = YouTubeLink.parse(link.text.toString()) ?: return@setOnClickListener
+                playlist.open(parsed, authorized = true)
+            }
             optionsToggle.setOnClickListener { showOptions(!options.isVisible) }
             showOptions(savedInstanceState?.getBoolean("options") == true)
             session.setOnClickListener {
-                if (youtubeSession.exists()) {
-                    if (!youtubeSession.delete()) {
+                if (hasYouTubeSession) {
+                    if (!removeYouTubeSession()) {
                         Toast.makeText(this@BaixarMusicas, R.string.download_remove_error, Toast.LENGTH_SHORT).show()
                     }
                     renderSession()
@@ -244,7 +250,20 @@ class BaixarMusicas : AppCompatActivity() {
 
     private fun submit(ids: List<String>) {
         playlist.close()
-        DownloadService.start(this, ids)
+        if (!hasYouTubeSession) {
+            DownloadService.start(this, ids)
+            return
+        }
+        // Consent applies only to this snapshot, never to pasted or subsequently shared links.
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.download_account_title)
+            .setMessage(R.string.download_account_description)
+            .setPositiveButton(R.string.download_anonymous) { _, _ -> DownloadService.start(this, ids) }
+            .setNeutralButton(R.string.download_with_session) { _, _ ->
+                DownloadService.start(this, ids, authorized = true)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun showCount(selection: PlaylistSelection) = with(binding.preview) {
@@ -298,6 +317,7 @@ class BaixarMusicas : AppCompatActivity() {
             playlistMode.isChecked -> R.drawable.playlist_icon
             else -> R.drawable.download_arrow
         })
+        previewWithSession.isVisible = state is PlaylistPreview.Failed && hasYouTubeSession && enabled
         statusPanel.isVisible = value.message.isNotBlank()
         status.text = value.message + (value.progress?.let { "  •  $it%" } ?: "")
         status.setTextColor(if (value.error) linkError.currentTextColor else getColor(R.color.ink))
@@ -308,7 +328,8 @@ class BaixarMusicas : AppCompatActivity() {
     }
 
     private fun renderSession() {
-        val hasSession = youtubeSession.isFile
+        val hasSession = hasYouTubeSession
+        binding.previewWithSession.isVisible = hasSession && playlist.state.value is PlaylistPreview.Failed && !importing
         binding.session.setText(if (hasSession) R.string.download_remove else R.string.download_import)
         binding.sessionInfo.setText(if (hasSession) R.string.download_session_loaded else R.string.download_session_info)
     }

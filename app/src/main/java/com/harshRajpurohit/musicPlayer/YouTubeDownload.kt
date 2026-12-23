@@ -48,12 +48,16 @@ internal class YouTubeDownload(
         return true
     }
 
-    suspend fun preview(link: YouTubeLink): List<PlaylistTrack> = lock.withLock {
+    suspend fun preview(link: YouTubeLink, authorized: Boolean = false): List<PlaylistTrack> = lock.withLock {
+        context.withDownloadSession(authorized) { session -> previewTracks(link, session) }
+    }
+
+    private suspend fun previewTracks(link: YouTubeLink, session: File?): List<PlaylistTrack> {
         val url = link.url(playlist = true)
             ?: throw PlaylistPreviewException("Cole o link de uma playlist do YouTube.")
         try {
             if (!initialize()) throw PlaylistPreviewException(context.getString(R.string.download_integrity_error))
-            val request = request(url)
+            val request = request(url, session)
                 .addOption("--yes-playlist")
                 .addOption("--flat-playlist")
                 .addOption("--simulate")
@@ -78,7 +82,7 @@ internal class YouTubeDownload(
                 failure.message
             }
             if (tracks.isEmpty()) throw PlaylistPreviewException(playlistError(warning, link.isMix))
-            tracks
+            return tracks
         } catch (failure: PlaylistPreviewException) {
             throw failure
         } catch (failure: Exception) {
@@ -87,11 +91,15 @@ internal class YouTubeDownload(
         }
     }
 
-    suspend fun execute(ids: List<String>): DownloadStatus = lock.withLock {
+    suspend fun execute(ids: List<String>, authorized: Boolean = false): DownloadStatus = lock.withLock {
+        context.withDownloadSession(authorized) { session -> download(ids, session) }
+    }
+
+    private suspend fun download(ids: List<String>, session: File?): DownloadStatus {
         val selected = selectedVideoIds(ids)
-        if (selected.isEmpty()) return@withLock DownloadStatus("Selecione uma música disponível.", error = true)
+        if (selected.isEmpty()) return DownloadStatus("Selecione uma música disponível.", error = true)
         if (!initialize()) {
-            return@withLock DownloadStatus(context.getString(R.string.download_integrity_error), error = true)
+            return DownloadStatus(context.getString(R.string.download_integrity_error), error = true)
         }
 
         FFmpeg.init(context)
@@ -110,12 +118,12 @@ internal class YouTubeDownload(
             status(label)
             try {
                 try {
-                    downloadTrack(id, label, embedCover = true)
+                    downloadTrack(id, label, session, embedCover = true)
                 } catch (failure: YoutubeDLException) {
                     currentCoroutineContext().ensureActive()
                     if (!isThumbnailFailure(failure.message)) throw failure
                     status("Capa indisponível. Salvando somente o áudio…")
-                    downloadTrack(id, label, embedCover = false)
+                    downloadTrack(id, label, session, embedCover = false)
                 }
                 saved++
             } catch (failure: YoutubeDLException) {
@@ -125,24 +133,24 @@ internal class YouTubeDownload(
                 if (failure.message.orEmpty().contains("HTTP Error 429")) break
             }
         }
-        downloadSummary(selected.size, saved, skipped, lastError)
+        return downloadSummary(selected.size, saved, skipped, lastError)
     }
 
-    private fun request(url: String) = YoutubeDLRequest(url).apply {
+    private fun request(url: String, session: File?) = YoutubeDLRequest(url).apply {
         addOption("--ignore-config")
         addOption("--no-update")
         addOption("--no-remote-components")
         addOption("--socket-timeout", 20)
         addOption("--retries", 3)
-        if (context.youtubeSession.isFile) addOption("--cookies", context.youtubeSession.absolutePath)
+        if (session != null) addOption("--cookies", session.absolutePath)
     }
 
-    private suspend fun downloadTrack(id: String, label: String, embedCover: Boolean) {
+    private suspend fun downloadTrack(id: String, label: String, session: File?, embedCover: Boolean) {
         val work = File(context.cacheDir, "youtube-audio")
         if (work.exists() && !work.deleteRecursively()) throw IOException()
         if (!work.mkdirs()) throw IOException()
         try {
-            val request = request("https://www.youtube.com/watch?v=$id").apply {
+            val request = request("https://www.youtube.com/watch?v=$id", session).apply {
                 addOption("--no-playlist")
                 addOption("--match-filter", "!is_live")
                 addOption("-f", "bestaudio[ext=m4a]/bestaudio/best")

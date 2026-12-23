@@ -33,12 +33,17 @@
     <string name="download_integrity_error">Não foi possível verificar o componente de download. Procure atualizações do Muusica nas Configurações.</string>
     <string name="download_import">Importar cookies.txt</string>
     <string name="download_remove">Remover sessão</string>
-    <string name="download_session_info">Só importe o arquivo da sua conta se o YouTube pedir login. O app usará a sessão nos downloads até você removê-la. Não compartilhe esse arquivo.</string>
-    <string name="download_session_loaded">Sessão do YouTube ativa neste aparelho.</string>
+    <string name="download_session_info">Só importe o arquivo da sua conta se o YouTube pedir login. A sessão fica criptografada no aparelho e só é usada com sua autorização. Não compartilhe esse arquivo.</string>
+    <string name="download_session_loaded">Sessão salva. As prévias automáticas e os downloads sem conta não usam seus cookies.</string>
     <string name="download_missing_link">Cole um link de música ou playlist do YouTube.</string>
     <string name="download_missing_list">No YouTube, abra a playlist e copie o link pelo botão Compartilhar.</string>
     <string name="download_missing_track">Cole o link de uma música ou selecione Playlist.</string>
     <string name="download_import_error">Selecione um arquivo de cookies do YouTube no formato Netscape.</string>
     <string name="download_remove_error">Não foi possível remover a sessão.</string>
     <string name="download_storage_denied">Autorize o acesso ao armazenamento para salvar músicas.</string>
+    <string name="download_account_title">Como deseja baixar?</string>
+    <string name="download_account_description">Use sua sessão do YouTube só se o conteúdo exigir login. A escolha vale apenas para este download.</string>
+    <string name="download_anonymous">Sem conta</string>
+    <string name="download_with_session">Usar sessão</string>
+    <string name="download_preview_session">Ver com minha sessão do YouTube</string>
 </resources>

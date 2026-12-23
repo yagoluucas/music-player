@@ -62,6 +62,7 @@ class DownloadService : Service() {
         }
         if (job != null) return START_NOT_STICKY
         val ids = intent?.getStringArrayListExtra(VIDEO_IDS)
+        val authorized = intent?.getBooleanExtra(USE_SESSION, false) == true
         if (ids.isNullOrEmpty()) {
             stopSelf()
             return START_NOT_STICKY
@@ -74,10 +75,12 @@ class DownloadService : Service() {
                 withContext(Dispatchers.IO) {
                     YouTubeDownload(applicationContext) {
                         if (isActive) mutableState.value = it
-                    }.execute(ids)
+                    }.execute(ids, authorized)
                 }
             } catch (_: CancellationException) {
                 DownloadStatus(if (timedOut) "Tempo de download esgotado." else "Operação cancelada.")
+            } catch (failure: SessionUnavailable) {
+                DownloadStatus(failure.message.orEmpty(), error = true)
             } catch (_: SecurityException) {
                 DownloadStatus("Autorize o acesso aos arquivos nas configurações do app.", error = true)
             } catch (_: IOException) {
@@ -131,17 +134,19 @@ class DownloadService : Service() {
     companion object {
         private const val CHANNEL = "audio_downloads"
         private const val NOTIFICATION_ID = 503
+        private const val USE_SESSION = "use_session"
         private const val VIDEO_IDS = "video_ids"
         private const val CANCEL = "cancel"
 
         private val mutableState = MutableStateFlow(DownloadStatus())
         internal val state = mutableState.asStateFlow()
 
-        internal fun start(context: Context, ids: List<String>) {
+        internal fun start(context: Context, ids: List<String>, authorized: Boolean = false) {
             if (state.value.running || ids.isEmpty()) return
             // Freeze the selection. The service must never fetch the playlist again.
             val intent = Intent(context, DownloadService::class.java)
                 .putStringArrayListExtra(VIDEO_IDS, ArrayList(ids))
+                .putExtra(USE_SESSION, authorized)
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (_: IllegalStateException) {
