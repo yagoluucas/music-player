@@ -130,30 +130,30 @@ internal fun showTrackOptions(
         dialog.dismiss()
         deletion.confirm(song)
     }
+    fun enqueue(next: Boolean) {
+        dialog.dismiss()
+        val tracks = PlayerActivity.musicListPA
+        val index = PlayerActivity.songPosition
+        if (MusicService.playback.value == null || index !in tracks.indices) {
+            Snackbar.make(anchor, "Toque uma música primeiro", Snackbar.LENGTH_SHORT).show()
+            return
+        }
+        tracks.enqueue(song, index, next)
+        PlayNext.edited()
+        val status = if (next) "A música vai tocar a seguir" else "Música adicionada ao fim da fila"
+        Snackbar.make(anchor, status, Snackbar.LENGTH_SHORT).show()
+    }
     if (removeFromQueue != null) {
+        actions.playSoon.visibility = View.GONE
         actions.AddToPNBtn.setText(R.string.queue_remove)
         actions.AddToPNBtn.setIconResource(R.drawable.remove_icon)
-    }
-    actions.AddToPNBtn.setOnClickListener {
-        dialog.dismiss()
-        if (removeFromQueue != null) {
+        actions.AddToPNBtn.setOnClickListener {
+            dialog.dismiss()
             removeFromQueue()
-            return@setOnClickListener
         }
-        val current = MusicService.playback.value?.track
-        if (current == null) {
-            Snackbar.make(anchor, "Toque uma música primeiro", Snackbar.LENGTH_SHORT).show()
-            return@setOnClickListener
-        }
-        if (PlayNext.playNextList.isEmpty()) {
-            PlayNext.playNextList.add(current)
-            PlayerActivity.songPosition = 0
-        }
-        PlayNext.playNextList.add(song)
-        PlayerActivity.musicListPA = ArrayList(PlayNext.playNextList)
-        PlayerActivity.shuffled = false
-        MusicService.queueChanged()
-        Snackbar.make(anchor, "Música adicionada à fila", Snackbar.LENGTH_SHORT).show()
+    } else {
+        actions.playSoon.setOnClickListener { enqueue(next = true) }
+        actions.AddToPNBtn.setOnClickListener { enqueue(next = false) }
     }
     actions.infoBtn.setOnClickListener {
         dialog.dismiss()

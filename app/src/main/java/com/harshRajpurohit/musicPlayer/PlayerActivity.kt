@@ -127,7 +127,7 @@ class PlayerActivity : AppCompatActivity() {
         songPosition = index
         if (!keepQueue) {
             shuffled = shuffle
-            PlayNext.playNextList = arrayListOf()
+            PlayNext.manualQueue = false
         }
         MusicService.queueChanged(position = positionMs)
     }
@@ -151,7 +151,16 @@ class PlayerActivity : AppCompatActivity() {
             saveLibrary()
             renderFavourite(track)
         }
-        shareBtnPA.setOnClickListener { displayedTrack?.let(::share) }
+        shareBtnPA.setOnClickListener {
+            displayedTrack?.let { track ->
+                MaterialAlertDialogBuilder(this@PlayerActivity)
+                    .setTitle(track.title)
+                    .setItems(arrayOf(getString(R.string.pla_add), getString(R.string.share_btn))) { _, i ->
+                        if (i == 0) choosePlaylist(track) else share(track)
+                    }
+                    .show()
+            }
+        }
         equalizerBtnPA.setOnClickListener { openEqualizer() }
         boosterBtnPA.setOnClickListener { showBooster() }
         timerBtnPA.setOnClickListener { showSleepTimer() }
@@ -261,6 +270,28 @@ class PlayerActivity : AppCompatActivity() {
             .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
             .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
         runCatching { startActivity(intent) }.onFailure { message("Equalizador indisponível neste aparelho.") }
+    }
+
+    private fun choosePlaylist(track: Music) {
+        val lists = PlaylistActivity.musicPlaylist.ref.toList()
+        val choices = listOf(getString(R.string.new_playlist)) + lists.map { it.name }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.pla_add)
+            .setItems(choices.toTypedArray()) { _, i ->
+                if (i == 0) {
+                    showCreatePlaylist(listOf(track)) { message("Playlist criada") }
+                } else {
+                    val list = lists[i - 1]
+                    if (list.playlist.any { it.id == track.id }) {
+                        message("A música já está nesta playlist")
+                    } else {
+                        list.playlist.add(track)
+                        saveLibrary()
+                        message("Adicionada a " + list.name)
+                    }
+                }
+            }
+            .show()
     }
 
     private fun share(track: Music) {

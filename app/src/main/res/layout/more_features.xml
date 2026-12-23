@@ -1,44 +1,52 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingBottom="10dp"
-    android:orientation="vertical">
-
+    android:fillViewport="true">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="20dp"
-        android:gravity="center_vertical">
-        <com.google.android.material.imageview.ShapeableImageView
-            android:id="@+id/cover"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
-            android:scaleType="centerCrop"
-            app:shapeAppearanceOverlay="@style/curved"/>
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="14dp"
-            android:orientation="vertical">
-            <TextView android:id="@+id/title" style="@style/TrackTitle"
-                android:maxLines="2"/>
-            <TextView android:id="@+id/artist" style="@style/TrackArtist"/>
-        </LinearLayout>
-    </LinearLayout>
+        android:paddingBottom="10dp"
+        android:orientation="vertical">
 
-    <View android:layout_width="match_parent" android:layout_height="1dp"
-        android:layout_marginStart="20dp" android:layout_marginEnd="20dp"
-        android:layout_marginBottom="6dp" android:background="@color/surface_raised"/>
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/AddToPNBtn" style="@style/TrackAction"
-        android:text="@string/queue_action" app:icon="@drawable/play_next_icon"/>
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/infoBtn" style="@style/TrackAction"
-        android:text="@string/track_info" app:icon="@drawable/about_icon"/>
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/deleteBtn" style="@style/TrackAction"
-        android:text="@string/track_delete" android:textColor="@color/danger"
-        app:icon="@drawable/delete_icon" app:iconTint="@color/danger"/>
-</LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="20dp"
+            android:gravity="center_vertical">
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/cover"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:scaleType="centerCrop"
+                app:shapeAppearanceOverlay="@style/curved"/>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="14dp"
+                android:orientation="vertical">
+                <TextView android:id="@+id/title" style="@style/TrackTitle"
+                    android:maxLines="2"/>
+                <TextView android:id="@+id/artist" style="@style/TrackArtist"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <View android:layout_width="match_parent" android:layout_height="1dp"
+            android:layout_marginStart="20dp" android:layout_marginEnd="20dp"
+            android:layout_marginBottom="6dp" android:background="@color/surface_raised"/>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playSoon" style="@style/TrackAction"
+            android:text="@string/queue_next" app:icon="@drawable/next_icon"/>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/AddToPNBtn" style="@style/TrackAction"
+            android:text="@string/queue_end" app:icon="@drawable/play_next_icon"/>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/infoBtn" style="@style/TrackAction"
+            android:text="@string/track_info" app:icon="@drawable/about_icon"/>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/deleteBtn" style="@style/TrackAction"
+            android:text="@string/track_delete" android:textColor="@color/danger"
+            app:icon="@drawable/delete_icon" app:iconTint="@color/danger"/>
+    </LinearLayout>
+</ScrollView>

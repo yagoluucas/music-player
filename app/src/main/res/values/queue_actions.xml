@@ -1,0 +1,8 @@
+<resources>
+    <string name="queue_next">Tocar a seguir</string>
+    <string name="queue_end">Adicionar ao fim da fila</string>
+    <string name="queue_save">Salvar fila como playlist</string>
+    <string name="queue_drag">Mantenha pressionado e arraste para reordenar</string>
+    <string name="queue_move_up">Mover para cima</string>
+    <string name="queue_move_down">Mover para baixo</string>
+</resources>

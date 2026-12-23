@@ -74,7 +74,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
             PlayerActivity.songPosition = queue.index
             PlayerActivity.repeat = saved.repeat
             PlayerActivity.shuffled = saved.shuffled
-            PlayNext.playNextList = if (saved.manualQueue) ArrayList(queue.tracks) else arrayListOf()
+            PlayNext.manualQueue = saved.manualQueue
             showPaused(queue.tracks[queue.index], queue.positionMs)
             if (queue.tracks.size != saved.ids.size) queueChanged()
         }
@@ -130,7 +130,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         }
 
         internal fun queueChanged(position: Int = positionMs()) {
-            store?.saveQueue(PlayerActivity.musicListPA, PlayNext.playNextList.isNotEmpty(), PlayerActivity.shuffled)
+            store?.saveQueue(PlayerActivity.musicListPA, PlayNext.manualQueue, PlayerActivity.shuffled)
             checkpoint(position)
         }
 

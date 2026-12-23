@@ -140,7 +140,7 @@
             app:icon="@drawable/lyrics_icon"
             app:iconSize="21dp"/>
         <ImageButton android:id="@+id/shareBtnPA" style="@style/Control"
-            android:contentDescription="@string/share_btn" app:tint="@color/ink_muted"
-            app:srcCompat="@drawable/share_icon"/>
+            android:contentDescription="@string/more" app:tint="@color/ink_muted"
+            app:srcCompat="@drawable/more_icon"/>
     </LinearLayout>
 </LinearLayout>

@@ -52,11 +52,13 @@ class PlaylistActivity : AppCompatActivity() {
     }
 }
 
-internal fun AppCompatActivity.showCreatePlaylist(tracks: List<Music>, created: () -> Unit) {
+internal fun AppCompatActivity.showCreatePlaylist(
+    tracks: List<Music>, titleRes: Int = R.string.new_playlist, created: () -> Unit
+) {
     val musicPlaylist = PlaylistActivity.musicPlaylist
     val fields = AddPlaylistDialogBinding.inflate(layoutInflater)
     val dialog = MaterialAlertDialogBuilder(this)
-        .setTitle(R.string.new_playlist)
+        .setTitle(titleRes)
         .setView(fields.root)
         .setNegativeButton(R.string.cancel, null)
         .setPositiveButton(R.string.pla_create, null)

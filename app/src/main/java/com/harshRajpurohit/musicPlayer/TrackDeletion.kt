@@ -203,7 +203,6 @@ private fun Context.forgetDeletedTrack(id: String) {
     val queue = queueAfterDeletion(PlayerActivity.musicListPA, PlayerActivity.songPosition, id)
     PlayerActivity.musicListPA = queue.tracks
     PlayerActivity.songPosition = queue.position
-    PlayNext.playNextList = PlayNext.playNextList.filterNotTo(arrayListOf()) { it.id == id }
     MusicService.onTrackDeleted(id)
 }
 
