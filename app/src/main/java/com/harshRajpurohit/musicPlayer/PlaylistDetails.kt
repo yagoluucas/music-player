@@ -13,6 +13,9 @@ class PlaylistDetails : AppCompatActivity() {
     private lateinit var binding: ActivityPlaylistDetailsBinding
     private lateinit var adapter: MusicAdapter
     private val index by lazy { intent.getIntExtra("index", -1) }
+    private val deletion = TrackDeletion(this) {
+        PlaylistActivity.musicPlaylist.ref.getOrNull(index)?.let(::render)
+    }
 
     companion object {
         var currentPlaylistPos = -1
@@ -26,7 +29,7 @@ class PlaylistDetails : AppCompatActivity() {
         binding = ActivityPlaylistDetailsBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        adapter = MusicAdapter(this, arrayListOf(), playlistDetails = true)
+        adapter = MusicAdapter(this, arrayListOf(), deletion, playlistDetails = true)
         binding.playlistDetailsRV.layoutManager = LinearLayoutManager(this)
         binding.playlistDetailsRV.adapter = adapter
 

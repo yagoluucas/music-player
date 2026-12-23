@@ -9,6 +9,7 @@ import com.harshRajpurohit.musicPlayer.databinding.ActivityFavouriteBinding
 
 class FavouriteActivity : AppCompatActivity() {
     private lateinit var binding: ActivityFavouriteBinding
+    private val deletion = TrackDeletion(this, ::render)
 
     companion object {
         var favouriteSongs = arrayListOf<Music>()
@@ -27,11 +28,13 @@ class FavouriteActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        refreshDownloads {
-            val visible = favouriteSongs.downloadedOnly()
-            binding.favouriteRV.adapter = FavouriteAdapter(this, visible)
-            binding.shuffleBtnFA.isVisible = visible.isNotEmpty()
-            binding.instructionFV.isVisible = visible.isEmpty()
-        }
+        refreshDownloads(::render)
+    }
+
+    private fun render() {
+        val visible = favouriteSongs.downloadedOnly()
+        binding.favouriteRV.adapter = FavouriteAdapter(this, visible, deletion)
+        binding.shuffleBtnFA.isVisible = visible.isNotEmpty()
+        binding.instructionFV.isVisible = visible.isEmpty()
     }
 }

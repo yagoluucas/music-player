@@ -16,9 +16,10 @@ import com.google.android.material.snackbar.Snackbar
 import com.harshRajpurohit.musicPlayer.databinding.MoreFeaturesBinding
 import com.harshRajpurohit.musicPlayer.databinding.MusicViewBinding
 
-class MusicAdapter(
+internal class MusicAdapter(
     private val context: Context,
     private var musicList: ArrayList<Music>,
+    private val deletion: TrackDeletion,
     private val playlistDetails: Boolean = false,
     private val selectionActivity: Boolean = false,
     private val onSelectionChanged: (Int) -> Unit = {}
@@ -57,6 +58,10 @@ class MusicAdapter(
         binding.songAlbumMV.text = song.displayArtist
         binding.songDuration.text = formatDuration(song.duration)
         binding.imageMV.loadCover(song)
+        binding.root.setOnLongClickListener {
+            showTrackOptions(binding.root, song, deletion)
+            true
+        }
 
         if (selectionActivity) {
             val playlist = PlaylistActivity.musicPlaylist.ref[PlaylistDetails.currentPlaylistPos].playlist
@@ -81,11 +86,7 @@ class MusicAdapter(
             return
         }
 
-        binding.moreMV.setOnClickListener { showTrackOptions(binding.root, song) }
-        binding.root.setOnLongClickListener {
-            showTrackOptions(binding.root, song)
-            true
-        }
+        binding.moreMV.setOnClickListener { showTrackOptions(binding.root, song, deletion) }
         binding.root.setOnClickListener {
             val index = holder.bindingAdapterPosition
             if (index == RecyclerView.NO_POSITION) return@setOnClickListener
@@ -111,15 +112,23 @@ class MusicAdapter(
 
 }
 
-internal fun showTrackOptions(anchor: View, song: Music, removeFromQueue: (() -> Unit)? = null) {
+internal fun showTrackOptions(
+    anchor: View, song: Music, deletion: TrackDeletion, removeFromQueue: (() -> Unit)? = null
+) {
     val context = anchor.context
     val actions = MoreFeaturesBinding.inflate(LayoutInflater.from(context))
+    actions.cover.loadCover(song)
+    actions.title.text = song.title
+    actions.artist.text = song.displayArtist
     val dialog = MaterialAlertDialogBuilder(context)
-        .setTitle(song.title)
         .setView(actions.root)
         .show()
+    actions.deleteBtn.setOnClickListener {
+        dialog.dismiss()
+        deletion.confirm(song)
+    }
     if (removeFromQueue != null) {
-        actions.AddToPNBtn.text = "Remover da fila"
+        actions.AddToPNBtn.setText(R.string.queue_remove)
         actions.AddToPNBtn.setIconResource(R.drawable.remove_icon)
     }
     actions.AddToPNBtn.setOnClickListener {

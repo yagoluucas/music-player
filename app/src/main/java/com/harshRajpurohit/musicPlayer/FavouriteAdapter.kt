@@ -8,9 +8,10 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.snackbar.Snackbar
 import com.harshRajpurohit.musicPlayer.databinding.FavouriteViewBinding
 
-class FavouriteAdapter(
+internal class FavouriteAdapter(
     private val context: Context,
     private val musicList: ArrayList<Music>,
+    private val deletion: TrackDeletion,
     private val playNext: Boolean = false
 ) : RecyclerView.Adapter<FavouriteAdapter.MyHolder>() {
 
@@ -35,8 +36,8 @@ class FavouriteAdapter(
             })
         }
         binding.moreFV.setOnClickListener {
-            if (playNext) showTrackOptions(binding.root, song) { removeFromQueue(holder) }
-            else showTrackOptions(binding.root, song)
+            if (playNext) showTrackOptions(binding.root, song, deletion) { removeFromQueue(holder) }
+            else showTrackOptions(binding.root, song, deletion)
         }
         binding.root.setOnLongClickListener { binding.moreFV.performClick() }
     }

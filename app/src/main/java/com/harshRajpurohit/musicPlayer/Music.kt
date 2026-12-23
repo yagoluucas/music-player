@@ -11,7 +11,9 @@ data class Music(
     val artist: String,
     val duration: Long = 0,
     val path: String,
-    val modifiedAt: Long = 0L
+    val modifiedAt: Long = 0L,
+    val fileSize: Long = 0L,
+    val generation: Long = 0L
 )
 
 private fun String.knownTag(): String? = trim().takeUnless {

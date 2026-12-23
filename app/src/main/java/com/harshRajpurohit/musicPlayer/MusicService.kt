@@ -88,14 +88,18 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         return START_NOT_STICKY
     }
 
-    private fun createMediaPlayer() {
+    internal fun onTrackDeleted(id: String) {
+        if (current.value?.track?.id == id) createMediaPlayer(startPlaying = playWhenReady)
+    }
+
+    private fun createMediaPlayer(startPlaying: Boolean = true) {
         val track = PlayerActivity.musicListPA.getOrNull(PlayerActivity.songPosition)
             ?: return stopPlayback()
 
         releasePlayer()
-        playWhenReady = true
+        playWhenReady = startPlaying
         PlayerActivity.nowPlayingId = track.id
-        current.value = Playback(track, true, current.value?.sleepDeadline)
+        current.value = Playback(track, startPlaying, current.value?.sleepDeadline)
         session.isActive = true
         updateSessionState()
         showNotification(track)

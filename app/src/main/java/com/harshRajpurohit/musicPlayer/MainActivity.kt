@@ -47,6 +47,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tracks: MusicAdapter
     private lateinit var header: LibraryHeaderBinding
     private var reload: Job? = null
+    private val deletion = TrackDeletion(this) {
+        showResults()
+        loadMusic()
+    }
     private var observing = false
     private val appliedTheme = themeIndex
     private val mediaChanges = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -63,7 +67,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         binding.musicRV.layoutManager = LinearLayoutManager(this)
         header = LibraryHeaderBinding.inflate(layoutInflater, binding.musicRV, false)
-        tracks = MusicAdapter(this, MusicListMA)
+        tracks = MusicAdapter(this, MusicListMA, deletion)
         binding.musicRV.adapter = ConcatAdapter(HeaderAdapter(header), tracks)
         binding.refreshLayout.setColorSchemeColors(MaterialColors.getColor(binding.root, R.attr.themeColor))
         binding.refreshLayout.setProgressBackgroundColorSchemeResource(R.color.surface_raised)
@@ -186,6 +190,10 @@ class MainActivity : AppCompatActivity() {
             tile.cover.loadCover(track)
             tile.title.text = track.title
             tile.artist.text = track.displayArtist
+            tile.root.setOnLongClickListener {
+                showTrackOptions(tile.root, track, deletion)
+                true
+            }
             tile.root.setOnClickListener {
                 val source = if (track.id == PlayerActivity.nowPlayingId) "NowPlaying" else "MusicAdapter"
                 startActivity(Intent(this, PlayerActivity::class.java)

@@ -45,6 +45,19 @@ internal class LegacyDownloads(private val context: Context) {
         return result
     }
 
+    // Never run the migration to authorize deletion. It must have been recorded
+    // when the library was read, before the user chose the track.
+    fun deleteIfOwned(path: String, name: String, size: Long, deleteRow: () -> Boolean): Boolean {
+        val file = File(directory, name)
+        if (file.absolutePath != path) return false
+        val expected = receipts.getString(name, null) ?: return false
+        val root = Environment.getExternalStorageDirectory()
+        if (!file.isRecordedDownload(root, expected, size)) return false
+        if (!deleteRow() || file.exists()) return false
+        if (receipts.getString(name, null) == expected) receipts.edit().remove(name).apply()
+        return true
+    }
+
     fun publish(track: File) {
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException()
         var audio = File(directory, track.name)
@@ -67,3 +80,8 @@ internal class LegacyDownloads(private val context: Context) {
 
 internal fun File.receipt(): String? =
     if (isFile && length() > 0) "${length()}:${lastModified()}" else null
+
+internal fun File.isRecordedDownload(root: File, stamp: String, size: Long): Boolean =
+    downloadName(name) != null && parentFile == File(root, DOWNLOAD_FOLDER) &&
+        canonicalFile == File(root.canonicalFile, DOWNLOAD_FOLDER + name) &&
+        length() == size && receipt() == stamp

@@ -12,6 +12,7 @@ class PlayNext : AppCompatActivity() {
     }
 
     private lateinit var binding: ActivityPlayNextBinding
+    private val deletion = TrackDeletion(this, ::render)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(MainActivity.currentTheme[MainActivity.themeIndex])
@@ -24,7 +25,11 @@ class PlayNext : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        binding.playNextRV.adapter = FavouriteAdapter(this, playNextList, playNext = true)
+        render()
+    }
+
+    private fun render() {
+        binding.playNextRV.adapter = FavouriteAdapter(this, playNextList, deletion, playNext = true)
         binding.instructionPN.isVisible = playNextList.isEmpty()
     }
 }

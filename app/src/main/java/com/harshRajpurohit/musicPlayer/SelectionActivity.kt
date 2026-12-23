@@ -12,6 +12,7 @@ class SelectionActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySelectionBinding
     private lateinit var adapter: MusicAdapter
     private var selectionChanged = false
+    private val deletion = TrackDeletion(this, ::render)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(MainActivity.currentTheme[MainActivity.themeIndex])
@@ -22,7 +23,7 @@ class SelectionActivity : AppCompatActivity() {
         binding = ActivitySelectionBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        adapter = MusicAdapter(this, MainActivity.MusicListMA, selectionActivity = true) { count ->
+        adapter = MusicAdapter(this, MainActivity.MusicListMA, deletion, selectionActivity = true) { count ->
             selectionChanged = true
             updateCount(count)
         }
@@ -49,11 +50,13 @@ class SelectionActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!hasAudioAccess()) return finish()
-        refreshDownloads {
-            val selected = PlaylistActivity.musicPlaylist.ref.getOrNull(PlaylistDetails.currentPlaylistPos)
-            updateCount(selected?.playlist.orEmpty().downloadedOnly().size)
-            showResults(binding.searchViewSA.query.toString())
-        }
+        refreshDownloads(::render)
+    }
+
+    private fun render() {
+        val selected = PlaylistActivity.musicPlaylist.ref.getOrNull(PlaylistDetails.currentPlaylistPos)
+        updateCount(selected?.playlist.orEmpty().downloadedOnly().size)
+        showResults(binding.searchViewSA.query.toString())
     }
 
     override fun onPause() {

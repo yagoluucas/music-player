@@ -9,7 +9,13 @@ import android.provider.MediaStore
 import android.provider.MediaStore.Audio.Media
 import androidx.annotation.RequiresApi
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
+
+// The selected item is a snapshot from tracks(). Old saved references without
+// a size, or a different item now occupying the same ID, cannot authorize a delete.
+internal fun Music.matchesDownloadForDeletion(current: Music): Boolean =
+    modifiedAt > 0 && fileSize > 0 && this == current
 
 /** The library and duplicate detection share the same ownership checks. */
 internal class DownloadStorage(private val context: Context) {
@@ -18,10 +24,20 @@ internal class DownloadStorage(private val context: Context) {
         Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     } else Media.EXTERNAL_CONTENT_URI
 
+    @Suppress("DEPRECATION")
     private val fields = arrayOf(
         Media._ID, Media.TITLE, Media.ALBUM, Media.ARTIST, Media.DURATION,
-        Media.DATE_MODIFIED, Media.SIZE, Media.DATE_ADDED
-    )
+        Media.DATE_MODIFIED, Media.SIZE, Media.DATE_ADDED, Media.DISPLAY_NAME
+    ) + when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> arrayOf(
+            Media.RELATIVE_PATH, Media.OWNER_PACKAGE_NAME, Media.IS_PENDING,
+            Media.GENERATION_MODIFIED, Media.IS_TRASHED
+        )
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> arrayOf(
+            Media.RELATIVE_PATH, Media.OWNER_PACKAGE_NAME, Media.IS_PENDING
+        )
+        else -> arrayOf(Media.DATA)
+    }
 
     fun existingIds(): Set<String> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -33,29 +49,37 @@ internal class DownloadStorage(private val context: Context) {
         return ids
     }
 
-    private data class Entry(val music: Music, val size: Long, val dateAdded: Long)
+    private data class Entry(val music: Music, val dateAdded: Long)
+
+    private fun Cursor.number(column: String) = getLong(getColumnIndexOrThrow(column))
+    private fun Cursor.text(column: String) = getString(getColumnIndexOrThrow(column))
+
+    private fun Cursor.track(name: DownloadName): Music {
+        val id = number(Media._ID)
+        return Music(
+            id = id.toString(),
+            title = name.displayTitle(text(Media.TITLE)),
+            album = text(Media.ALBUM).orEmpty(),
+            artist = text(Media.ARTIST).orEmpty(),
+            duration = number(Media.DURATION),
+            path = ContentUris.withAppendedId(collection, id).toString(),
+            modifiedAt = number(Media.DATE_MODIFIED),
+            fileSize = number(Media.SIZE),
+            generation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) number(Media.GENERATION_MODIFIED) else 0L
+        )
+    }
 
     fun tracks(order: Int): ArrayList<Music> {
         val entries = mutableListOf<Entry>()
         fun add(row: Cursor, name: DownloadName) {
-            val id = row.getLong(0)
-            val music = Music(
-                id = id.toString(),
-                title = name.displayTitle(row.getString(1)),
-                album = row.getString(2).orEmpty(),
-                artist = row.getString(3).orEmpty(),
-                duration = row.getLong(4),
-                path = ContentUris.withAppendedId(collection, id).toString(),
-                modifiedAt = row.getLong(5)
-            )
-            entries.add(Entry(music, row.getLong(6), row.getLong(7)))
+            entries.add(Entry(row.track(name), row.number(Media.DATE_ADDED)))
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) queryScoped(::add)
         else queryLegacy(::add)
 
         val sort = when (order) {
             1 -> compareBy<Entry> { it.music.title.lowercase() }
-            2 -> compareByDescending<Entry> { it.size }
+            2 -> compareByDescending<Entry> { it.music.fileSize }
             3 -> compareBy<Entry> { it.music.displayArtist.lowercase() }
             else -> compareByDescending<Entry> { it.dateAdded }
         }
@@ -65,14 +89,14 @@ internal class DownloadStorage(private val context: Context) {
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun queryScoped(consume: (Cursor, DownloadName) -> Unit) {
-        val columns = fields + arrayOf(Media.DISPLAY_NAME, Media.RELATIVE_PATH, Media.OWNER_PACKAGE_NAME)
         val selection = "${Media.RELATIVE_PATH} = ? AND ${Media.OWNER_PACKAGE_NAME} = ? " +
             "AND ${Media.IS_PENDING} = 0 AND ${Media.SIZE} > 0 AND ${Media.DISPLAY_NAME} LIKE ?"
         val args = arrayOf(DOWNLOAD_FOLDER, context.packageName, "%.m4a")
-        resolver.query(collection, columns, selection, args, null)?.use { rows ->
+        resolver.query(collection, fields, selection, args, null)?.use { rows ->
             while (rows.moveToNext()) {
                 val name = scopedDownload(
-                    rows.getString(8).orEmpty(), rows.getString(9), rows.getString(10), context.packageName
+                    rows.text(Media.DISPLAY_NAME).orEmpty(), rows.text(Media.RELATIVE_PATH),
+                    rows.text(Media.OWNER_PACKAGE_NAME), context.packageName
                 ) ?: continue
                 consume(rows, name)
             }
@@ -85,13 +109,68 @@ internal class DownloadStorage(private val context: Context) {
         // Stay below the SQLite bind limit even for large playlists.
         for (paths in files.keys.chunked(300)) {
             val selection = "${Media.DATA} IN (${paths.joinToString { "?" }})"
-            resolver.query(collection, fields + Media.DATA, selection, paths.toTypedArray(), null)?.use { rows ->
+            resolver.query(collection, fields, selection, paths.toTypedArray(), null)?.use { rows ->
                 while (rows.moveToNext()) {
-                    val name = files[rows.getString(8)] ?: continue
+                    val name = files[rows.text(Media.DATA)] ?: continue
                     consume(rows, name)
                 }
             }
         }
+    }
+
+    /** Call on IO after confirmation, using the exact track shown to the user. */
+    @Suppress("DEPRECATION")
+    fun deleteTrack(song: Music): Boolean {
+        val id = song.id.toLongOrNull()?.takeIf { it > 0 } ?: return false
+        val uri = ContentUris.withAppendedId(collection, id)
+        if (song.path != uri.toString()) return false
+
+        // Recheck the same identity in the DELETE itself. Never fall back to an
+        // unguarded delete, a collection URI, or direct deletion of a shared file.
+        val expected = linkedMapOf(
+            Media._ID to song.id,
+            Media.DATE_MODIFIED to song.modifiedAt.toString(),
+            Media.SIZE to song.fileSize.toString()
+        )
+        resolver.query(uri, fields, null, null, null)?.use { row ->
+            if (row.count != 1 || !row.moveToFirst()) return false
+            val displayName = row.text(Media.DISPLAY_NAME) ?: return false
+            expected[Media.DISPLAY_NAME] = displayName
+            val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                if (row.number(Media.IS_PENDING) != 0L) return false
+                expected[Media.RELATIVE_PATH] = DOWNLOAD_FOLDER
+                expected[Media.OWNER_PACKAGE_NAME] = context.packageName
+                expected[Media.IS_PENDING] = "0"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    if (row.number(Media.IS_TRASHED) != 0L) return false
+                    expected[Media.GENERATION_MODIFIED] = song.generation.toString()
+                    expected[Media.IS_TRASHED] = "0"
+                }
+                scopedDownload(
+                    displayName, row.text(Media.RELATIVE_PATH), row.text(Media.OWNER_PACKAGE_NAME), context.packageName
+                )
+            } else {
+                expected[Media.DATA] = row.text(Media.DATA) ?: return false
+                downloadName(displayName)
+            } ?: return false
+            if (!song.matchesDownloadForDeletion(row.track(name))) return false
+        } ?: return false
+
+        fun removeRow(): Boolean {
+            val actualSize = try {
+                resolver.openFileDescriptor(uri, "r")?.use { it.statSize }
+            } catch (_: FileNotFoundException) {
+                return false
+            }
+            if (actualSize != song.fileSize) return false
+            val where = expected.keys.joinToString(" AND ") { "$it = ?" }
+            return resolver.delete(uri, where, expected.values.toTypedArray()) == 1
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return removeRow()
+        return LegacyDownloads(context).deleteIfOwned(
+            expected.getValue(Media.DATA), expected.getValue(Media.DISPLAY_NAME), song.fileSize, ::removeRow
+        )
     }
 
     fun publish(track: File) {

@@ -4,6 +4,7 @@
     <color name="surface_raised">#272A32</color>
     <color name="ink">#F7F7FA</color>
     <color name="ink_muted">#AAAEBB</color>
+    <color name="danger">#FF9292</color>
     <color name="accent">#C5F568</color>
     <color name="cool_blue">#82D6FF</color>
     <color name="cool_green">#5DE6B1</color>

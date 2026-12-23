@@ -17,6 +17,8 @@ O identificador `br.com.yagoluucas.muusica` e a assinatura precisam permanecer o
 
 ## Biblioteca e downloads
 
+Para excluir uma música, mantenha a faixa pressionada ou toque nos três pontos. Escolha **Excluir música** e confirme em **Excluir**. Isso apaga o arquivo do celular e remove a faixa dos favoritos, das playlists, do histórico e da fila. Para manter o arquivo e mudar apenas a sequência de reprodução, use **Remover da fila**.
+
 O app salva M4A em `Music/MinhasMusicas`. No Android 10 ou superior, consulta somente arquivos identificados pelo Android como criados pelo próprio app. Uma reinstalação pode perder esse vínculo. No Android 7 a 9, o app usa registros privados dos downloads. Para migrar arquivos anteriores nessas versões, confere a pasta, o padrão do nome e a data entre a instalação e a atualização. O Android antigo não fornece o autor do arquivo. A filtragem preserva os arquivos externos no aparelho.
 
 O Gradle obtém o [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) ao preparar o build e verifica o SHA-256 fixado. Para atualizar esse componente, revise `ytDlpVersion` e `ytDlpSha256` em `app/build.gradle.kts` junto com a próxima versão do APK. A sessão opcional do YouTube fica fora do backup do Android e pode ser removida em **Downloads → Opções avançadas**.

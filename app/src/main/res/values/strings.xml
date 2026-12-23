@@ -56,6 +56,14 @@
     <string name="new_playlist">Nova playlist</string>
     <string name="queue_action">Adicionar à fila</string>
     <string name="track_info">Detalhes da música</string>
+    <string name="track_delete">Excluir música</string>
+    <string name="track_delete_title">Excluir música do celular?</string>
+    <string name="track_delete_message">O arquivo de “%1$s” será apagado permanentemente. A música também sairá dos favoritos, das playlists e da fila.</string>
+    <string name="track_delete_confirm">Excluir</string>
+    <string name="track_deleted">Música excluída</string>
+    <string name="track_delete_failed">Não foi possível excluir a música. Atualize a biblioteca e tente de novo.</string>
+    <string name="track_delete_permission">O Android precisa de permissão de armazenamento para excluir este arquivo.</string>
+    <string name="queue_remove">Remover da fila</string>
     <string name="add_tracks">Adicionar músicas</string>
     <string name="empty_playlist">Adicione músicas para começar a ouvir.</string>
     <string name="done">Concluir</string>

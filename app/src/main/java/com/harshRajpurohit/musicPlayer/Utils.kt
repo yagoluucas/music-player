@@ -37,6 +37,14 @@ fun Context.saveLibrary() {
 fun Context.recentIds(): List<String> = getSharedPreferences("HISTORY", Context.MODE_PRIVATE)
     .getString("tracks", null)?.split(',').orEmpty()
 
+internal fun Context.forgetRecentTrack(id: String) {
+    val remaining = recentIds().filterNot { it == id }
+    val edit = getSharedPreferences("HISTORY", Context.MODE_PRIVATE).edit()
+    if (remaining.isEmpty()) edit.remove("tracks")
+    else edit.putString("tracks", remaining.joinToString(","))
+    edit.apply()
+}
+
 fun Context.rememberTrack(id: String) {
     if (id.toLongOrNull() == null) return
     val ids = recentIds()
