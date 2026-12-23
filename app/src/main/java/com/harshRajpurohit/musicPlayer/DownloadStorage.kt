@@ -45,22 +45,38 @@ internal class DownloadStorage(private val context: Context) {
         else -> arrayOf(Media.DATA)
     }
 
-    fun existingIds(): Set<String> {
+    fun existingIds(requested: Set<String>): Set<String> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             // The scanner may still be indexing the last completed legacy download.
             return LegacyDownloads(context).files().values.mapTo(mutableSetOf()) { it.videoId }
         }
-        val ids = mutableSetOf<String>()
-        queryScoped { _, name -> ids.add(name.videoId) }
-        return ids
+        return indexedDownloads(requested, onlyRequested = true).keys
     }
 
     // A MediaStore row is associated only with its exact, app-owned video ID. Old
     // recovered files have no verified ID and cannot suppress a download by title.
-    fun indexedDownloads(): Map<String, Music> {
+    fun indexedDownloads(requested: Set<String>, onlyRequested: Boolean = true): Map<String, Music> {
         val tracks = mutableMapOf<String, Music>()
         fun add(row: Cursor, name: DownloadName) {
-            if (name.videoId !in tracks) tracks[name.videoId] = row.track(name)
+            if (name.videoId in tracks) return
+            val selected = name.videoId in requested
+            if (onlyRequested && !selected) return
+            val track = row.track(name)
+            // A stale MediaStore row must not block a replacement. Verify only selected IDs,
+            // not the entire library. Other titles can be used as non-binding hints.
+            if (selected && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val present = try {
+                    resolver.openFileDescriptor(Uri.parse(track.path), "r")?.use {
+                        track.fileSize > 0 && it.statSize == track.fileSize
+                    } == true
+                } catch (_: IOException) {
+                    false
+                } catch (_: SecurityException) {
+                    false
+                }
+                if (!present) return
+            }
+            tracks[name.videoId] = track
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) queryScoped(::add)
         else queryLegacy(::add)

@@ -104,7 +104,7 @@ internal class YouTubeDownload(
         }
 
         FFmpeg.init(context)
-        val existing = storage.existingIds()
+        val existing = storage.existingIds(selected.toSet())
         var saved = 0
         var skipped = 0
         var lastError: String? = null

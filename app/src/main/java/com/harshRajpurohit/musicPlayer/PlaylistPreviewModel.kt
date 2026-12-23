@@ -33,9 +33,10 @@ internal class PlaylistPreviewModel(private val app: Application) : AndroidViewM
                     val tracks = YouTubeDownload(app).preview(link, authorized)
                     val storage = DownloadStorage(app)
                     if (!app.hasAudioAccess()) return@withContext PlaylistSelection(tracks)
-                    val index = storage.indexedDownloads()
+                    val ids = tracks.mapTo(mutableSetOf()) { it.id }
+                    val index = storage.indexedDownloads(ids, onlyRequested = false)
                     val owned = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
-                        storage.existingIds()
+                        storage.existingIds(ids)
                     } else index.keys.toSet()
                     PlaylistSelection(tracks, owned, index.values.map { it.title })
                 }

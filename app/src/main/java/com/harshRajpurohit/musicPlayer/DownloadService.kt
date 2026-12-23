@@ -113,14 +113,15 @@ class DownloadService : Service() {
     private suspend fun completeSelection(batch: DownloadBatch, status: DownloadStatus): DownloadStatus {
         val result = withContext(Dispatchers.IO) {
             val storage = DownloadStorage(applicationContext)
-            var result = batch.resolve(storage.indexedDownloads())
+            val ids = batch.selectedIds.toSet()
+            var result = batch.resolve(storage.indexedDownloads(ids))
             // On Android 7–9 MediaScannerConnection publishes the content URI asynchronously.
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && result.missing.isNotEmpty()) {
-                val owned = storage.existingIds()
+                val owned = storage.existingIds(ids)
                 for (wait in listOf(200L, 400L, 800L, 1_600L)) {
                     if (result.missing.none(owned::contains)) break
                     delay(wait)
-                    result = batch.resolve(storage.indexedDownloads())
+                    result = batch.resolve(storage.indexedDownloads(ids))
                 }
             }
             result

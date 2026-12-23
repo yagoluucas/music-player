@@ -297,8 +297,10 @@ class BaixarMusicas : AppCompatActivity() {
         lifecycleScope.launch {
             // Downloads may have been removed since this result was first shown.
             val tracks = withContext(Dispatchers.IO) {
-                runCatching { batch.resolve(DownloadStorage(applicationContext).indexedDownloads()).ready }
-                    .getOrDefault(emptyList())
+                runCatching {
+                    val current = DownloadStorage(applicationContext).indexedDownloads(batch.selectedIds.toSet())
+                    batch.resolve(current).ready
+                }.getOrDefault(emptyList())
             }
             if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
             if (tracks.isEmpty()) {
