@@ -55,6 +55,18 @@ internal class DownloadStorage(private val context: Context) {
         return ids
     }
 
+    // A MediaStore row is associated only with its exact, app-owned video ID. Old
+    // recovered files have no verified ID and cannot suppress a download by title.
+    fun indexedDownloads(): Map<String, Music> {
+        val tracks = mutableMapOf<String, Music>()
+        fun add(row: Cursor, name: DownloadName) {
+            if (name.videoId !in tracks) tracks[name.videoId] = row.track(name)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) queryScoped(::add)
+        else queryLegacy(::add)
+        return tracks
+    }
+
     data class Entry(val music: Music, val dateAdded: Long)
 
     private fun Cursor.number(column: String) = getLong(getColumnIndexOrThrow(column))

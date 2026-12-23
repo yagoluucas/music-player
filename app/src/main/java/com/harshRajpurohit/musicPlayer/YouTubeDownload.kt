@@ -18,7 +18,8 @@ internal data class DownloadStatus(
     val message: String = "",
     val running: Boolean = false,
     val progress: Int? = null,
-    val error: Boolean = false
+    val error: Boolean = false,
+    val result: DownloadResult? = null
 )
 
 /** Preview and download share yt-dlp's writable session file. Call from an IO dispatcher. */

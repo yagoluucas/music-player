@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
@@ -61,9 +62,9 @@ class DownloadService : Service() {
             return START_NOT_STICKY
         }
         if (job != null) return START_NOT_STICKY
-        val ids = intent?.getStringArrayListExtra(VIDEO_IDS)
-        val authorized = intent?.getBooleanExtra(USE_SESSION, false) == true
-        if (ids.isNullOrEmpty()) {
+        val request = pending
+        pending = null
+        if (request == null) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -72,21 +73,12 @@ class DownloadService : Service() {
         mutableState.value = initial
         job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val result = try {
-                withContext(Dispatchers.IO) {
-                    YouTubeDownload(applicationContext) {
-                        if (isActive) mutableState.value = it
-                    }.execute(ids, authorized)
-                }
+                val status = transfer(request)
+                if (request.batch.isPlaylist) completeSelection(request.batch, status) else status
             } catch (_: CancellationException) {
                 DownloadStatus(if (timedOut) "Tempo de download esgotado." else "Operação cancelada.")
-            } catch (failure: SessionUnavailable) {
-                DownloadStatus(failure.message.orEmpty(), error = true)
-            } catch (_: SecurityException) {
-                DownloadStatus("Autorize o acesso aos arquivos nas configurações do app.", error = true)
-            } catch (_: IOException) {
-                DownloadStatus("Confira o espaço disponível para salvar a música.", error = true)
-            } catch (failure: Exception) {
-                DownloadStatus(downloadError(failure.message), error = true)
+            } catch (_: Exception) {
+                DownloadStatus("Não foi possível conferir a biblioteca. Atualize a lista e tente de novo.", error = true)
             }
             if (scope.isActive) {
                 mutableState.value = result
@@ -96,6 +88,59 @@ class DownloadService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    private suspend fun transfer(request: Request): DownloadStatus = withContext(Dispatchers.IO) {
+        val ids = request.batch.toDownload
+        if (ids.isEmpty()) return@withContext DownloadStatus("Todas as músicas já estão na biblioteca.")
+        try {
+            YouTubeDownload(applicationContext) {
+                if (isActive) mutableState.value = it
+            }.execute(ids, request.authorized)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (failure: SessionUnavailable) {
+            DownloadStatus(failure.message.orEmpty(), error = true)
+        } catch (_: SecurityException) {
+            DownloadStatus("Autorize o acesso aos arquivos nas configurações do app.", error = true)
+        } catch (_: IOException) {
+            DownloadStatus("Confira o espaço disponível para salvar a música.", error = true)
+        } catch (failure: Exception) {
+            DownloadStatus(downloadError(failure.message), error = true)
+        }
+    }
+
+    private suspend fun completeSelection(batch: DownloadBatch, status: DownloadStatus): DownloadStatus {
+        val result = withContext(Dispatchers.IO) {
+            val storage = DownloadStorage(applicationContext)
+            var result = batch.resolve(storage.indexedDownloads())
+            // On Android 7–9 MediaScannerConnection publishes the content URI asynchronously.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && result.missing.isNotEmpty()) {
+                val owned = storage.existingIds()
+                for (wait in listOf(200L, 400L, 800L, 1_600L)) {
+                    if (result.missing.none(owned::contains)) break
+                    delay(wait)
+                    result = batch.resolve(storage.indexedDownloads())
+                }
+            }
+            result
+        }
+        // Mutate the same in-memory library as the playlist editor, on the main thread.
+        val created = result.createIn(PlaylistActivity.musicPlaylist)
+        val message = when {
+            result.missing.isNotEmpty() -> {
+                val reason = if (status.error) status.message else "Algumas faixas ainda não aparecem na biblioteca."
+                if (batch.playlistName == null) reason else "$reason A playlist aguarda as pendentes."
+            }
+            batch.playlistName == null -> status.message
+            created -> {
+                saveLibrary()
+                "Playlist criada com as músicas selecionadas."
+            }
+            else -> "O nome já está em uso. As músicas continuam na biblioteca."
+        }
+        return status.copy(message = message, result = result,
+            error = result.missing.isNotEmpty() || (batch.playlistName != null && !created))
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
@@ -134,22 +179,23 @@ class DownloadService : Service() {
     companion object {
         private const val CHANNEL = "audio_downloads"
         private const val NOTIFICATION_ID = 503
-        private const val USE_SESSION = "use_session"
-        private const val VIDEO_IDS = "video_ids"
+        // The service runs in this process with START_NOT_STICKY. Never marshal thousands of
+        // titles via Binder, nor resume an authorized operation after process death.
+        private data class Request(val batch: DownloadBatch, val authorized: Boolean)
+        private var pending: Request? = null
         private const val CANCEL = "cancel"
 
         private val mutableState = MutableStateFlow(DownloadStatus())
         internal val state = mutableState.asStateFlow()
 
-        internal fun start(context: Context, ids: List<String>, authorized: Boolean = false) {
-            if (state.value.running || ids.isEmpty()) return
-            // Freeze the selection. The service must never fetch the playlist again.
-            val intent = Intent(context, DownloadService::class.java)
-                .putStringArrayListExtra(VIDEO_IDS, ArrayList(ids))
-                .putExtra(USE_SESSION, authorized)
+        internal fun start(context: Context, batch: DownloadBatch, authorized: Boolean = false) {
+            if (state.value.running || pending != null || batch.selectedIds.isEmpty()) return
+            pending = Request(batch, authorized)
             try {
-                ContextCompat.startForegroundService(context, intent)
+                ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
+                mutableState.value = DownloadStatus("Preparando…", running = true)
             } catch (_: IllegalStateException) {
+                pending = null
                 mutableState.value = DownloadStatus("Abra o app e tente de novo.", error = true)
             }
         }

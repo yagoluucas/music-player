@@ -68,6 +68,19 @@
         android:scrollbars="vertical"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
+    <androidx.appcompat.widget.AppCompatCheckBox
+        android:id="@+id/createList"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:saveEnabled="false"
+        android:checked="false"
+        android:minHeight="48dp"
+        android:text="@string/playlist_create_local"
+        android:textColor="@color/ink"
+        app:buttonTint="?attr/themeColor" />
+
     <com.google.android.material.button.MaterialButton
         android:id="@+id/confirm"
         style="@style/Primary"
@@ -75,7 +88,7 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="20dp"
         android:layout_marginEnd="20dp"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="2dp"
         android:layout_marginBottom="10dp"
         android:insetTop="0dp"
         android:insetBottom="0dp"

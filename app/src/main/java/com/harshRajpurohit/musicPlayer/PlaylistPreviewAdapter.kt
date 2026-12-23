@@ -49,6 +49,14 @@ internal class PlaylistPreviewAdapter(
             track.durationSeconds == null -> root.context.getString(R.string.playlist_duration_unknown)
             else -> formatDuration(track.durationSeconds * 1000L)
         }
+        if (track.available) {
+            val hint = when {
+                selection.saved(track) -> R.string.playlist_already_here
+                selection.similarTitle(track) -> R.string.playlist_title_hint
+                else -> R.string.playlist_new_video
+            }
+            duration.text = root.context.getString(R.string.playlist_row_info, root.context.getString(hint), duration.text)
+        }
         tick.isSelected = selection.isSelected(position)
         tick.isVisible = track.available
         root.isEnabled = track.available

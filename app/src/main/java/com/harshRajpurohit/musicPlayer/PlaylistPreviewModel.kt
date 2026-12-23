@@ -22,7 +22,7 @@ internal class PlaylistPreviewModel(private val app: Application) : AndroidViewM
     private val current = MutableStateFlow<PlaylistPreview>(PlaylistPreview.Idle)
     val state = current.asStateFlow()
     private var request: Job? = null
-    var pendingIds: List<String>? = null
+    var pendingBatch: DownloadBatch? = null
 
     fun open(link: YouTubeLink, authorized: Boolean = false) {
         if (link.playlistId == null || current.value is PlaylistPreview.Loading) return
@@ -30,7 +30,14 @@ internal class PlaylistPreviewModel(private val app: Application) : AndroidViewM
         request = viewModelScope.launch {
             try {
                 val selection = withContext(Dispatchers.IO) {
-                    PlaylistSelection(YouTubeDownload(app).preview(link, authorized))
+                    val tracks = YouTubeDownload(app).preview(link, authorized)
+                    val storage = DownloadStorage(app)
+                    if (!app.hasAudioAccess()) return@withContext PlaylistSelection(tracks)
+                    val index = storage.indexedDownloads()
+                    val owned = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+                        storage.existingIds()
+                    } else index.keys.toSet()
+                    PlaylistSelection(tracks, owned, index.values.map { it.title })
                 }
                 current.value = if (selection.tracks.isEmpty()) {
                     PlaylistPreview.Failed(app.getString(R.string.playlist_preview_empty))

@@ -46,4 +46,20 @@
     <string name="download_anonymous">Sem conta</string>
     <string name="download_with_session">Usar sessão</string>
     <string name="download_preview_session">Ver com minha sessão do YouTube</string>
+    <string name="playlist_create_local">Criar playlist no Muusica</string>
+    <string name="playlist_already_here">Já no celular</string>
+    <string name="playlist_new_video">Novo vídeo</string>
+    <string name="playlist_title_hint">Título parecido</string>
+    <string name="playlist_row_info">%1$s · %2$s</string>
+    <string name="playlist_listen_selection">Ouvir seleção</string>
+    <string name="playlist_create_continue">Continuar</string>
+    <string name="playlist_pending">Músicas pendentes</string>
+    <string name="playlist_save_available">Criar só com disponíveis</string>
+    <string name="playlist_retry">Tentar novamente</string>
+    <string name="playlist_pending_count">Revisar pendentes (%1$d)</string>
+    <string name="playlist_unavailable_selection">As músicas selecionadas não estão mais disponíveis.</string>
+    <plurals name="playlist_download_count">
+        <item quantity="one">Baixar %1$d música</item>
+        <item quantity="other">Baixar %1$d músicas</item>
+    </plurals>
 </resources>

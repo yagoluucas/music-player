@@ -10,6 +10,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -22,6 +23,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withStarted
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.harshRajpurohit.musicPlayer.databinding.ActivityBaixarMusicasBinding
+import com.harshRajpurohit.musicPlayer.databinding.DownloadListNameBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -33,15 +35,16 @@ class BaixarMusicas : AppCompatActivity() {
     private val backFromPreview = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = playlist.close()
     }
+    private var actionDialog: AlertDialog? = null
     private var importing = false
     private val requestPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        val ids = playlist.pendingIds ?: return@registerForActivityResult
-        playlist.pendingIds = null
+        val batch = playlist.pendingBatch ?: return@registerForActivityResult
+        playlist.pendingBatch = null
         // Android 13+ allows foreground downloads even without notification permission.
         if (granted || Build.VERSION.SDK_INT >= 33) {
-            submit(ids)
+            submit(batch)
         } else {
             playlist.close()
             showError(R.string.download_storage_denied)
@@ -78,9 +81,37 @@ class BaixarMusicas : AppCompatActivity() {
                 adapter.notifyItemRangeChanged(0, adapter.itemCount)
                 showCount(adapter.selection)
             }
+            preview.createList.setOnCheckedChangeListener { _, checked ->
+                val ready = playlist.state.value as? PlaylistPreview.Ready ?: return@setOnCheckedChangeListener
+                ready.selection.createPlaylist = checked
+                showCount(ready.selection)
+            }
             preview.confirm.setOnClickListener {
                 val ready = playlist.state.value as? PlaylistPreview.Ready ?: return@setOnClickListener
-                requestDownload(ready.selection.downloadIds())
+                val batch = ready.selection.batch()
+                when {
+                    ready.selection.createPlaylist -> askPlaylistName(batch)
+                    batch.toDownload.isEmpty() -> listen(batch)
+                    else -> requestDownload(batch)
+                }
+            }
+            listenSelection.setOnClickListener {
+                DownloadService.state.value.result?.batch?.let(::listen)
+            }
+            retrySelection.setOnClickListener {
+                val result = DownloadService.state.value.result ?: return@setOnClickListener
+                val titles = result.batch.titles.orEmpty()
+                val dialog = MaterialAlertDialogBuilder(this@BaixarMusicas)
+                    .setTitle(R.string.playlist_pending)
+                    .setMessage(result.missing.joinToString("\n") { titles[it].orEmpty() })
+                    .setPositiveButton(R.string.playlist_retry) { _, _ -> requestDownload(result.retry()) }
+                    .setNegativeButton(R.string.cancel, null)
+                if (result.batch.playlistName != null && result.ready.isNotEmpty()) {
+                    dialog.setNeutralButton(R.string.playlist_save_available) { _, _ ->
+                        requestDownload(result.availableOnly())
+                    }
+                }
+                actionDialog = dialog.show()
             }
             link.doOnTextChanged { text, _, _, added ->
                 linkError.isVisible = false
@@ -168,6 +199,11 @@ class BaixarMusicas : AppCompatActivity() {
         if (savedInstanceState == null) receiveShare(intent)
     }
 
+    override fun onDestroy() {
+        actionDialog?.dismiss()
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         receiveShare(intent)
@@ -190,7 +226,8 @@ class BaixarMusicas : AppCompatActivity() {
         lifecycleScope.launch {
             // Wait until the same text listener used by paste can update modes and preview.
             lifecycle.withStarted {
-                playlist.pendingIds = null
+                actionDialog?.dismiss()
+                playlist.pendingBatch = null
                 showOptions(false)
                 hideKeyboard()
                 binding.trackMode.isChecked = true
@@ -224,43 +261,86 @@ class BaixarMusicas : AppCompatActivity() {
             DownloadService.clearResult()
             playlist.open(link)
         } else {
-            requestDownload(listOf(link.videoId ?: return showError(R.string.download_missing_track)))
+            requestDownload(DownloadBatch(listOf(link.videoId ?: return showError(R.string.download_missing_track))))
         }
     }
 
-    private fun requestDownload(ids: List<String>) {
-        if (ids.isEmpty() || playlist.pendingIds != null || DownloadService.state.value.running) return
+    private fun askPlaylistName(batch: DownloadBatch) {
+        val fields = DownloadListNameBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.playlist_create_local)
+            .setView(fields.root)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.playlist_create_continue, null)
+            .show()
+        actionDialog = dialog
+        val create = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        fields.playlistName.doOnTextChanged { _, _, _, _ -> fields.nameInput.error = null }
+        fields.playlistName.setOnEditorActionListener { _, action, _ ->
+            action == EditorInfo.IME_ACTION_DONE && create.performClick()
+        }
+        create.setOnClickListener {
+            val name = fields.playlistName.text.toString().trim()
+            when {
+                name.isEmpty() -> fields.nameInput.error = getString(R.string.pla_missing_name)
+                PlaylistActivity.musicPlaylist.ref.any { it.name.equals(name, ignoreCase = true) } ->
+                    fields.nameInput.error = getString(R.string.pla_duplicate)
+                else -> {
+                    dialog.dismiss()
+                    requestDownload(batch.copy(playlistName = name))
+                }
+            }
+        }
+    }
+
+    private fun listen(batch: DownloadBatch) {
+        lifecycleScope.launch {
+            // Downloads may have been removed since this result was first shown.
+            val tracks = withContext(Dispatchers.IO) {
+                runCatching { batch.resolve(DownloadStorage(applicationContext).indexedDownloads()).ready }
+                    .getOrDefault(emptyList())
+            }
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
+            if (tracks.isEmpty()) {
+                Toast.makeText(this@BaixarMusicas, R.string.playlist_unavailable_selection, Toast.LENGTH_SHORT).show()
+            } else playSelection(tracks)
+        }
+    }
+
+    private fun requestDownload(batch: DownloadBatch) {
+        if (batch.selectedIds.isEmpty() || playlist.pendingBatch != null || DownloadService.state.value.running) return
         val prefs = getSharedPreferences("downloads", MODE_PRIVATE)
         val permission = when {
+            batch.toDownload.isEmpty() -> null
             Build.VERSION.SDK_INT <= Build.VERSION_CODES.P -> Manifest.permission.WRITE_EXTERNAL_STORAGE
             Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("askedNotifications", false) ->
                 Manifest.permission.POST_NOTIFICATIONS
             else -> null
         }
         if (permission != null && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
-            playlist.pendingIds = ids
+            playlist.pendingBatch = batch
             if (permission == Manifest.permission.POST_NOTIFICATIONS) {
                 prefs.edit().putBoolean("askedNotifications", true).apply()
             }
             requestPermission.launch(permission)
         } else {
-            submit(ids)
+            submit(batch)
         }
     }
 
-    private fun submit(ids: List<String>) {
-        playlist.close()
-        if (!hasYouTubeSession) {
-            DownloadService.start(this, ids)
-            return
+    private fun submit(batch: DownloadBatch) {
+        fun start(authorized: Boolean = false) {
+            playlist.close()
+            DownloadService.start(this, batch, authorized)
         }
+        if (!hasYouTubeSession || batch.toDownload.isEmpty()) return start()
         // Consent applies only to this snapshot, never to pasted or subsequently shared links.
-        MaterialAlertDialogBuilder(this)
+        actionDialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.download_account_title)
             .setMessage(R.string.download_account_description)
-            .setPositiveButton(R.string.download_anonymous) { _, _ -> DownloadService.start(this, ids) }
+            .setPositiveButton(R.string.download_anonymous) { _, _ -> start() }
             .setNeutralButton(R.string.download_with_session) { _, _ ->
-                DownloadService.start(this, ids, authorized = true)
+                start(authorized = true)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -270,6 +350,14 @@ class BaixarMusicas : AppCompatActivity() {
         count.text = getString(R.string.playlist_selected_count, selection.count, selection.tracks.size)
         toggleAll.setText(if (selection.allSelected) R.string.playlist_clear_all else R.string.playlist_choose_all)
         toggleAll.isVisible = selection.availableCount > 0
+        val newCount = selection.downloadIds().size
+        confirm.text = when {
+            selection.count == 0 -> getString(R.string.playlist_download_selected)
+            newCount > 0 -> resources.getQuantityString(R.plurals.playlist_download_count, newCount, newCount)
+            selection.createPlaylist -> getString(R.string.playlist_create_local)
+            else -> getString(R.string.playlist_listen_selection)
+        }
+        confirm.setIconResource(if (newCount > 0) R.drawable.download_arrow else 0)
         confirm.isEnabled = selection.count > 0
         confirm.alpha = if (confirm.isEnabled) 1f else 0.45f
     }
@@ -280,6 +368,7 @@ class BaixarMusicas : AppCompatActivity() {
         preview.root.isVisible = state is PlaylistPreview.Ready
         if (state is PlaylistPreview.Ready) {
             if ((preview.tracks.adapter as? PlaylistPreviewAdapter)?.selection !== state.selection) {
+                preview.createList.isChecked = state.selection.createPlaylist
                 preview.tracks.adapter = PlaylistPreviewAdapter(state.selection) { showCount(state.selection) }
                 val unavailable = state.selection.tracks.size - state.selection.availableCount
                 val notes = listOfNotNull(
@@ -318,6 +407,10 @@ class BaixarMusicas : AppCompatActivity() {
             else -> R.drawable.download_arrow
         })
         previewWithSession.isVisible = state is PlaylistPreview.Failed && hasYouTubeSession && enabled
+        listenSelection.isVisible = !value.result?.ready.isNullOrEmpty()
+        val pending = value.result?.missing.orEmpty().size
+        retrySelection.isVisible = pending > 0
+        if (pending > 0) retrySelection.text = getString(R.string.playlist_pending_count, pending)
         statusPanel.isVisible = value.message.isNotBlank()
         status.text = value.message + (value.progress?.let { "  •  $it%" } ?: "")
         status.setTextColor(if (value.error) linkError.currentTextColor else getColor(R.color.ink))
