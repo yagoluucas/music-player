@@ -30,9 +30,11 @@ internal fun String.withoutVideoLabels(): String {
 internal fun Music.lyricQueries(): List<LyricsQuery> {
     val original = LyricsQuery.from(this, includeAcoustic = true)
     val cleaned = title.withoutVideoLabels()
-    val fallback = if (title == cleaned) null else LyricsQuery.from(copy(title = cleaned), includeAcoustic = true)
-    // An unwrapped label can be mistaken for the artist ("Legendado - Sol").
-    if (fallback != null && original?.artist != fallback.artist) return listOf(fallback)
+    if (title == cleaned) return listOfNotNull(original)
+    // A bare label may be parsed as an artist or title ("Legendado - Sol" or
+    // "Sol - Legendado"). If no valid artist remains, ask for one in the editor.
+    val fallback = LyricsQuery.from(copy(title = cleaned), includeAcoustic = true) ?: return emptyList()
+    if (original?.artist != fallback.artist) return listOf(fallback)
     return listOfNotNull(original, fallback).distinct()
 }
 

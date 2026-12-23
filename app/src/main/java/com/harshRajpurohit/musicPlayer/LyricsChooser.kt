@@ -44,8 +44,10 @@ internal class LyricsChooser(
             }
             val form = LyricsChoiceBinding.inflate(activity.layoutInflater)
             val query = track.lyricQueries().lastOrNull()
-            form.songTitle.setText((query?.title ?: track.title.withoutVideoLabels()).take(300).baseSongTitle())
-            form.songArtist.setText(query?.artist ?: track.displayArtist)
+            val title = (query?.title ?: track.title.withoutVideoLabels()).take(300).baseSongTitle()
+            form.songTitle.setText(title)
+            val artist = query?.artist ?: LyricsQuery.validated(title, track.artist.trim(), track.duration)?.artist
+            form.songArtist.setText(artist.orEmpty())
             val builder = MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.lyrics_choice)
                 .setView(form.root)

@@ -118,6 +118,16 @@ class LyricsStoreTest {
         assertEquals(1, calls)
     }
 
+    @Test fun untaggedVideoDoesNotSendLabelsAsArtistsOrSongNames() = runBlocking {
+        val store = LyricsStore(Lrclib { error("Missing artist must be filled in manually") })
+        for (title in listOf("Sol - Legendado", "Legendado - Sol", "Sol — Tradução", "Letra – Sol")) {
+            val untagged = song.copy(title = title, artist = "<unknown>")
+            assertEquals(title, LyricsResult.NotFound, store.load(folder.root, untagged))
+            assertEquals(title, listOf(LyricsQuery("Sol", "Cantor", song.duration)),
+                untagged.copy(artist = "Cantor").lyricQueries())
+        }
+    }
+
     @Test fun alternativeStaysPlainAndCanBeUndoneOffline() = runBlocking {
         val store = LyricsStore(Lrclib { Response(it, response) })
         val automatic = store.load(folder.root, song)
