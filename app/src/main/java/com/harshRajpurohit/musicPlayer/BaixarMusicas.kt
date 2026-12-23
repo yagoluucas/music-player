@@ -37,6 +37,7 @@ class BaixarMusicas : AppCompatActivity() {
     }
     private var actionDialog: AlertDialog? = null
     private var importing = false
+    private var restoringViews = false
     private val requestPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -119,7 +120,7 @@ class BaixarMusicas : AppCompatActivity() {
                 val parsed = YouTubeLink.parse(text.toString())
                 updateSubtitle(parsed)
                 // A view restored after rotation must not replace the user's current selection.
-                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@doOnTextChanged
+                if (restoringViews || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@doOnTextChanged
                 playlist.close()
                 DownloadService.clearResult()
                 if (parsed == null) return@doOnTextChanged
@@ -148,7 +149,7 @@ class BaixarMusicas : AppCompatActivity() {
             modes.setOnCheckedChangeListener { _, _ ->
                 linkError.isVisible = false
                 updateSubtitle(YouTubeLink.parse(link.text.toString()))
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                if (!restoringViews && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                     playlist.close()
                     DownloadService.clearResult()
                 }
@@ -252,6 +253,17 @@ class BaixarMusicas : AppCompatActivity() {
             playlistMode.isChecked -> R.string.playlist_subtitle
             else -> R.string.download_subtitle
         })
+    }
+
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        // Android restores EditText and radio buttons after onStart. Keep the existing
+        // preview and download result when those views replay their listeners.
+        restoringViews = true
+        try {
+            super.onRestoreInstanceState(savedInstanceState)
+        } finally {
+            restoringViews = false
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

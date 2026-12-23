@@ -29,12 +29,37 @@ class DownloadSessionTest {
             source.writeText("# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tTEST\tfake\n")
             val original = source.readBytes()
             assertThrows(GeneralSecurityException::class.java) {
-                migrateSession(source, target) { throw GeneralSecurityException("Unavailable") }
+                migrateSession(source, target, key) { throw GeneralSecurityException("Unavailable") }
             }
             assertArrayEquals(original, source.readBytes())
-            migrateSession(source, target) { target.writeBytes(sealSession(it.toByteArray(), key)) }
+            migrateSession(source, target, key) { target.writeBytes(sealSession(it.toByteArray(), key)) }
             assertFalse(source.exists())
             assertTrue(String(openSession(target.readBytes(), key)).contains("TEST"))
+        } finally {
+            source.delete()
+            target.delete()
+        }
+    }
+
+    @Test fun migrationKeepsBothFilesWhenExistingTargetCannotBeAuthenticated() {
+        val source = File.createTempFile("session", ".txt")
+        val target = File.createTempFile("session", ".enc")
+        try {
+            source.writeText("# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tTEST\tlegacy\n")
+            val original = source.readBytes()
+            val newer = sealSession(data, key)
+            val corrupted = newer.copyOf().apply { this[lastIndex] = (last().toInt() xor 1).toByte() }
+            target.writeBytes(corrupted)
+            assertThrows(GeneralSecurityException::class.java) {
+                migrateSession(source, target, key) { error("Do not replace the existing session") }
+            }
+            assertArrayEquals(original, source.readBytes())
+            assertArrayEquals(corrupted, target.readBytes())
+
+            target.writeBytes(newer)
+            migrateSession(source, target, key) { error("Do not switch accounts") }
+            assertFalse(source.exists())
+            assertArrayEquals(newer, target.readBytes())
         } finally {
             source.delete()
             target.delete()

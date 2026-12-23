@@ -51,10 +51,10 @@ internal fun openSession(contents: ByteArray, key: SecretKey): ByteArray {
     return cipher.doFinal(contents, IV_LENGTH, contents.size - IV_LENGTH)
 }
 
-private fun Context.storeSession(data: String) {
+private fun Context.storeSession(data: String, key: SecretKey) {
     val temp = File.createTempFile("session", ".tmp", noBackupFilesDir)
     try {
-        temp.writeBytes(sealSession(data.toByteArray(), sessionKey()))
+        temp.writeBytes(sealSession(data.toByteArray(), key))
         check(temp.renameTo(encryptedSession))
     } finally {
         temp.delete()
@@ -63,10 +63,17 @@ private fun Context.storeSession(data: String) {
 
 // Never erase a valid legacy export on transient Keystore or filesystem failure.
 // The previous copy is private, excluded from backups and never passed to yt-dlp.
-internal fun migrateSession(source: File, target: File, persist: (String) -> Unit) {
+internal fun migrateSession(source: File, target: File, key: SecretKey, persist: (String) -> Unit) {
     if (!source.isFile) return
     if (!target.isFile) persist(source.inputStream().use(::readYouTubeCookies))
-    if (target.isFile && target.length() > IV_LENGTH + 16) source.delete()
+    // A previous attempt may have left both files. Authenticate the complete target
+    // before removing the legacy copy. Never fall back to another account on error.
+    openSession(target.readBytes(), key).fill(0)
+    source.delete()
+}
+
+private fun Context.migrateLegacySession(key: SecretKey) {
+    migrateSession(legacySession, encryptedSession, key) { storeSession(it, key) }
 }
 
 internal fun Context.prepareSessionStorage() {
@@ -74,7 +81,7 @@ internal fun Context.prepareSessionStorage() {
     workingSession.delete()
     if (legacySession.exists()) CoroutineScope(Dispatchers.IO).launch {
         synchronized(sessionLock) {
-            runCatching { migrateSession(legacySession, encryptedSession, ::storeSession) }
+            runCatching { migrateLegacySession(sessionKey()) }
         }
     }
 }
@@ -87,8 +94,12 @@ internal fun Context.removeYouTubeSession(): Boolean = synchronized(sessionLock)
 internal fun importSession(context: Context, uri: Uri) {
     val data = requireNotNull(context.contentResolver.openInputStream(uri)).use(::readYouTubeCookies)
     synchronized(sessionLock) {
-        context.storeSession(data)
-        context.legacySession.delete()
+        val key = sessionKey()
+        context.storeSession(data, key)
+        if (context.legacySession.isFile) {
+            openSession(context.encryptedSession.readBytes(), key).fill(0)
+            context.legacySession.delete()
+        }
     }
 }
 
@@ -104,8 +115,9 @@ internal suspend fun <T> Context.withDownloadSession(
     try {
         try {
             synchronized(sessionLock) {
-                migrateSession(legacySession, encryptedSession, ::storeSession)
-                file.writeBytes(openSession(encryptedSession.readBytes(), sessionKey()))
+                val key = sessionKey()
+                migrateLegacySession(key)
+                file.writeBytes(openSession(encryptedSession.readBytes(), key))
             }
         } catch (_: Exception) {
             throw SessionUnavailable()
