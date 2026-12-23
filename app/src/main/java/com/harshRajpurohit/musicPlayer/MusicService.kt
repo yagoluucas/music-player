@@ -33,7 +33,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-data class Playback(val track: Music, val isPlaying: Boolean, val sleepDeadline: Long? = null)
+data class Playback(
+    val track: Music, val isPlaying: Boolean, val sleepDeadline: Long? = null, val finished: Boolean = false
+)
 
 internal fun isAudioFocusLoss(change: Int) =
     change == AudioManager.AUDIOFOCUS_LOSS ||
@@ -51,6 +53,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         private var store: PlaybackStore? = null
         private var starting = false
         private var pendingPosition = 0
+        private var finished = false
 
         // Restore only a paused dock. Audio focus, foreground service and
         // playback notification wait for an explicit Play action.
@@ -64,7 +67,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
                 } catch (_: SecurityException) {
                     return@withContext null
                 }
-                val queue = saved.restore(available) ?: return@withContext null
+                val queue = saved.restore(available, saved.cycle?.let(storage::heard).orEmpty()) ?: return@withContext null
                 saved to queue
             } ?: return
             // A song selected while the library was loading always wins.
@@ -72,7 +75,9 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
             store = storage
             PlayerActivity.musicListPA = queue.tracks
             PlayerActivity.songPosition = queue.index
-            PlayerActivity.repeat = saved.repeat
+            PlayerActivity.repeatMode = saved.repeatMode
+            PlayerActivity.cycle = saved.cycle
+            finished = saved.finished
             PlayerActivity.shuffled = saved.shuffled
             PlayNext.manualQueue = saved.manualQueue
             showPaused(queue.tracks[queue.index], queue.positionMs)
@@ -82,7 +87,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         private fun showPaused(track: Music, position: Int) {
             pendingPosition = position
             PlayerActivity.nowPlayingId = track.id
-            current.value = Playback(track, false)
+            current.value = Playback(track, false, finished = finished)
         }
 
         internal fun start(context: Context, position: Int = 0): Boolean {
@@ -97,6 +102,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
             }
             if (store == null) store = PlaybackStore(context.applicationContext)
             starting = true
+            finished = false
             pendingPosition = position
             return true
         }
@@ -104,14 +110,34 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         internal fun toggle(context: Context) {
             val service = PlayerActivity.musicService
             if (service != null) service.handlePlayPause()
-            else if (!starting && current.value != null) start(context, pendingPosition)
+            else if (!starting && current.value != null) {
+                if (finished) {
+                    if (start(context)) restartQueue()
+                } else start(context, pendingPosition)
+            }
+        }
+
+        private fun nextIndex(increment: Boolean): Int? = queueStep(
+            PlayerActivity.musicListPA, PlayerActivity.songPosition, increment, PlayerActivity.repeatMode,
+            PlayerActivity.cycle?.let { store?.heard(it) }
+        )
+
+        private fun restartQueue() {
+            finished = false
+            // An explicit addition after the last song can extend a completed queue.
+            val next = nextIndex(true)
+            if (next == null) PlayerActivity.cycle?.let { store?.resetCycle(it) }
+            PlayerActivity.songPosition = next ?: 0
+            pendingPosition = 0
         }
 
         internal fun skip(increment: Boolean) {
             val service = PlayerActivity.musicService
             if (service != null) return service.prevNextSong(increment)
             if (current.value == null || starting) return
-            setSongPosition(increment)
+            val next = nextIndex(increment)
+            if (next != null) PlayerActivity.songPosition = next
+            finished = next == null && increment
             val track = PlayerActivity.musicListPA.getOrNull(PlayerActivity.songPosition) ?: return
             showPaused(track, 0)
             checkpoint()
@@ -123,10 +149,11 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         internal fun seekToPosition(position: Int) {
             val state = current.value ?: return
             val service = PlayerActivity.musicService
+            finished = false
             if (service?.mediaPlayer != null) return service.seekTo(position)
             pendingPosition = state.track.resumeOffset(position)
             checkpoint()
-            current.value = state
+            current.value = state.copy(finished = false)
         }
 
         internal fun queueChanged(position: Int = positionMs()) {
@@ -137,14 +164,18 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         internal fun checkpoint(position: Int = positionMs()) {
             val index = PlayerActivity.songPosition
             val track = PlayerActivity.musicListPA.getOrNull(index) ?: return
-            store?.savePosition(track.id, index, position, PlayerActivity.repeat)
+            store?.savePosition(track.id, index, position, PlayerActivity.repeatMode, PlayerActivity.cycle, finished)
         }
 
         internal fun onTrackDeleted(id: String) {
             val state = current.value ?: return
             val service = PlayerActivity.musicService
             if (state.track.id == id) {
-                val track = PlayerActivity.musicListPA.getOrNull(PlayerActivity.songPosition)
+                val tracks = PlayerActivity.musicListPA
+                val previous = PlayerActivity.songPosition
+                val heard = PlayerActivity.cycle?.let { store?.heard(it) }
+                val next = if (heard == null) previous else firstUnheard(tracks, previous, heard)
+                val track = next?.let { tracks.getOrNull(it) }
                 if (track == null) {
                     if (service != null) service.stopPlayback()
                     else {
@@ -154,6 +185,8 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
                     }
                     return
                 }
+                PlayerActivity.songPosition = requireNotNull(next)
+                finished = false
                 if (service != null) service.createMediaPlayer(startPlaying = service.playWhenReady)
                 else showPaused(track, 0)
             }
@@ -238,7 +271,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
             }
             player.setOnCompletionListener { completed ->
                 if (completed === mediaPlayer && PlayerActivity.isPlaying) {
-                    if (PlayerActivity.repeat) {
+                    if (PlayerActivity.repeatMode == RepeatMode.ONE) {
                         completed.start()
                         checkpoint(0)
                         updateSessionState()
@@ -269,7 +302,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
             if (it === mediaPlayer) {
                 checkpoint()
                 updateSessionState()
-                if (!playWhenReady) current.value = current.value?.copy(isPlaying = false)
+                if (!playWhenReady) current.value = current.value?.copy(isPlaying = false, finished = finished)
             }
         }
         PlayerActivity.loudnessEnhancer = runCatching {
@@ -291,6 +324,11 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
     }
 
     fun playMusic() {
+        if (finished) {
+            restartQueue()
+            createMediaPlayer()
+            return
+        }
         playWhenReady = true
         val player = mediaPlayer ?: return publish(true)
         if (PlayerActivity.isPlaying) return
@@ -304,6 +342,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         } catch (_: IllegalStateException) {
             return playbackError()
         }
+        PlayerActivity.cycle?.let { store?.markHeard(it, PlayerActivity.nowPlayingId) }
         publish(true)
     }
 
@@ -344,12 +383,28 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
 
     fun prevNextSong(increment: Boolean) {
         if (PlayerActivity.musicListPA.isEmpty()) return
-        setSongPosition(increment)
+        val next = nextIndex(increment)
+        if (next == null) {
+            if (!increment) {
+                seekTo(0)
+                return
+            }
+            finished = true
+            if (mediaPlayer?.isPlaying == true) pauseMusic() else {
+                playWhenReady = false
+                AudioManagerCompat.abandonAudioFocusRequest(audioManager, focus)
+                publish(false)
+            }
+            return
+        }
+        finished = false
+        PlayerActivity.songPosition = next
         createMediaPlayer()
     }
 
     fun seekTo(position: Int) {
         val player = mediaPlayer ?: return
+        finished = false
         val target = position.coerceIn(0, player.duration.coerceAtLeast(0))
         player.seekPrecisely(target)
         checkpoint(target)
@@ -366,7 +421,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
                 checkpoint()
             }
         }
-        current.value = state.copy(isPlaying = playing)
+        current.value = state.copy(isPlaying = playing, finished = finished)
         updateSessionState()
         showNotification(state.track)
     }
@@ -464,6 +519,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         AudioManagerCompat.abandonAudioFocusRequest(audioManager, focus)
         session.isActive = false
         PlayerActivity.nowPlayingId = ""
+        finished = false
         if (PlayerActivity.musicService === this) PlayerActivity.musicService = null
         current.value = null
     }

@@ -138,7 +138,12 @@ internal fun showTrackOptions(
             Snackbar.make(anchor, "Toque uma música primeiro", Snackbar.LENGTH_SHORT).show()
             return
         }
-        tracks.enqueue(song, index, next)
+        val cycle = PlayerActivity.cycle
+        if (cycle != null && (tracks[index].id == song.id || song.id in PlaybackStore(context).heard(cycle))) {
+            Snackbar.make(anchor, "Já tocou neste ciclo. Toque na faixa para repetir.", Snackbar.LENGTH_LONG).show()
+            return
+        }
+        PlayerActivity.songPosition = tracks.enqueue(song, index, next, unique = cycle != null)
         PlayNext.edited()
         val status = if (next) "A música vai tocar a seguir" else "Música adicionada ao fim da fila"
         Snackbar.make(anchor, status, Snackbar.LENGTH_SHORT).show()

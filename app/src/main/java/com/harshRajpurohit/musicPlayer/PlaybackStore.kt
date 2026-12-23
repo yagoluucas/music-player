@@ -8,11 +8,20 @@ internal data class SavedPlayback(
     val positionMs: Int,
     val manualQueue: Boolean,
     val shuffled: Boolean,
-    val repeat: Boolean
+    val repeat: Boolean,
+    val stopAtEnd: Boolean = false,
+    val cycle: String? = null,
+    val finished: Boolean = false
 ) {
+    val repeatMode: RepeatMode get() = when {
+        repeat -> RepeatMode.ONE
+        stopAtEnd || cycle != null -> RepeatMode.STOP
+        else -> RepeatMode.QUEUE
+    }
+
     // Rebuild from current, authorized downloads only. Queue order can differ from the
     // library order and an explicit queue can contain the same track more than once.
-    fun restore(available: Map<String, Music>): RestoredPlayback? {
+    fun restore(available: Map<String, Music>, heard: Set<String> = emptySet()): RestoredPlayback? {
         if (index !in ids.indices) return null
         val tracks = arrayListOf<Music>()
         var before = 0
@@ -23,7 +32,12 @@ internal data class SavedPlayback(
         }
         if (tracks.isEmpty()) return null
         // When the saved song disappeared, select the next surviving song at 0:00.
-        val next = if (before in tracks.indices) before else 0
+        val next = when {
+            ids[index] !in available && cycle != null -> firstUnheard(tracks, before, heard) ?: return null
+            before in tracks.indices -> before
+            stopAtEnd -> return null
+            else -> 0
+        }
         val current = tracks[next]
         val offset = if (current.id == ids[index]) current.resumeOffset(positionMs) else 0
         return RestoredPlayback(tracks, next, offset)
@@ -41,6 +55,19 @@ internal class PlaybackStore(context: Context) {
     private val queue = context.getSharedPreferences("PLAYBACK_QUEUE", Context.MODE_PRIVATE)
     private val progress = context.getSharedPreferences("PLAYBACK_PROGRESS", Context.MODE_PRIVATE)
 
+    private val cycles = context.getSharedPreferences("PLAYBACK_CYCLES", Context.MODE_PRIVATE)
+
+    fun heard(key: String): Set<String> = cycles.getStringSet(key, null).orEmpty()
+
+    fun markHeard(key: String, id: String) {
+        val previous = heard(key)
+        if (id !in previous) cycles.edit().putStringSet(key, previous + id).apply()
+    }
+
+    fun resetCycle(key: String) {
+        cycles.edit().remove(key).apply()
+    }
+
     fun read(): SavedPlayback? {
         val ids = queue.getString("ids", null)?.split(',') ?: return null
         val index = progress.getInt("index", -1)
@@ -50,7 +77,10 @@ internal class PlaybackStore(context: Context) {
         return SavedPlayback(
             ids, index, progress.getInt("position", 0),
             queue.getBoolean("manual", false), queue.getBoolean("shuffle", false),
-            progress.getBoolean("repeat", false)
+            progress.getBoolean("repeat", false),
+            progress.getBoolean("stopAtEnd", false),
+            progress.getString("cycle", null),
+            progress.getBoolean("finished", false)
         )
     }
 
@@ -62,12 +92,17 @@ internal class PlaybackStore(context: Context) {
             .apply()
     }
 
-    fun savePosition(id: String, index: Int, positionMs: Int, repeat: Boolean) {
+    fun savePosition(
+        id: String, index: Int, positionMs: Int, repeat: RepeatMode, cycle: String?, finished: Boolean
+    ) {
         progress.edit()
             .putString("id", id)
             .putInt("index", index)
             .putInt("position", positionMs)
-            .putBoolean("repeat", repeat)
+            .putBoolean("repeat", repeat == RepeatMode.ONE)
+            .putBoolean("stopAtEnd", repeat == RepeatMode.STOP)
+            .putString("cycle", cycle)
+            .putBoolean("finished", finished)
             .apply()
     }
 

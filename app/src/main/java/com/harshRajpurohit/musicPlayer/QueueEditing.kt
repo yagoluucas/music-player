@@ -12,7 +12,16 @@ internal fun MutableList<Music>.moveTrack(from: Int, to: Int, current: Int): Int
     }
 }
 
-internal fun MutableList<Music>.enqueue(song: Music, current: Int, next: Boolean) {
+internal fun MutableList<Music>.enqueue(
+    song: Music, current: Int, next: Boolean, unique: Boolean = false
+): Int {
     require(current in indices)
-    add(if (next) current + 1 else size, song)
+    // Moving an upcoming track is enough in a no-repeat queue. Other queues
+    // continue to support intentional duplicates, including concert set lists.
+    val from = if (unique) indexOfFirst { it.id == song.id } else -1
+    if (from == current) return current
+    if (from >= 0) removeAt(from)
+    val active = if (from in 0 until current) current - 1 else current
+    add(if (next) active + 1 else size, song)
+    return active
 }

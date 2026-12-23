@@ -44,10 +44,3 @@ fun formatDuration(duration: Long): String {
             minutes * TimeUnit.SECONDS.convert(1, TimeUnit.MINUTES))
     return String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
 }
-
-fun setSongPosition(increment: Boolean) {
-    val size = PlayerActivity.musicListPA.size
-    if (size == 0) return
-    val step = if (increment) 1 else -1
-    PlayerActivity.songPosition = (PlayerActivity.songPosition + step + size) % size
-}

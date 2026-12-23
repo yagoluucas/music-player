@@ -51,6 +51,19 @@ class PlaybackStoreTest {
         assertEquals(0, restored.positionMs)
     }
 
+    @Test fun restoredCycleNeverAutoSelectsAnAlreadyHeardRecordingAfterDeletion() {
+        val cycle = saved.copy(index = 1, repeat = false, cycle = "library", shuffled = true)
+        assertEquals(RepeatMode.STOP, cycle.repeatMode)
+        assertEquals(1, cycle.restore(library - b.id, setOf(c.id))!!.index)
+        assertNull(cycle.restore(library - b.id, setOf(a.id, c.id)))
+    }
+
+    @Test fun existingPlaybackSettingsRetainTheirSemantics() {
+        assertEquals(RepeatMode.ONE, saved.repeatMode)
+        assertEquals(RepeatMode.QUEUE, saved.copy(repeat = false).repeatMode)
+        assertEquals(RepeatMode.STOP, saved.copy(repeat = false, stopAtEnd = true).repeatMode)
+    }
+
     @Test fun emptyOrInvalidRecordsDoNotProduceAPlayer() {
         assertNull(saved.restore(emptyMap()))
         assertNull(saved.copy(ids = emptyList()).restore(library))

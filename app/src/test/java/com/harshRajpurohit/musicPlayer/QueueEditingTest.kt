@@ -24,6 +24,14 @@ class QueueEditingTest {
         assertEquals(listOf(a, b, c, x), tracks)
     }
 
+    @Test fun noRepeatMovesExistingTrackInsteadOfLeavingBehindADuplicate() {
+        val tracks = mutableListOf(a, b, c)
+        assertEquals(0, tracks.enqueue(c, current = 0, next = true, unique = true))
+        assertEquals(listOf(a, c, b), tracks)
+        assertEquals(0, tracks.enqueue(a, current = 1, next = false, unique = true))
+        assertEquals(listOf(c, b, a), tracks)
+    }
+
     @Test fun movingAnItemAcrossCurrentFollowsTheSameOccurrence() {
         val tracks = mutableListOf(a, b, a, c)
         assertEquals(1, tracks.moveTrack(from = 0, to = 3, current = 2))

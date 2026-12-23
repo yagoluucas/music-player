@@ -15,7 +15,7 @@
         <ImageButton android:id="@+id/backBtnPA" style="@style/Control"
             android:contentDescription="@string/back_btn"
             app:srcCompat="@drawable/chevron_down"/>
-        <TextView style="@style/TrackTitle"
+        <TextView android:id="@+id/headingPA" style="@style/TrackTitle"
             android:layout_width="0dp" android:layout_weight="1"
             android:text="@string/now_playing" android:gravity="center"
             android:textSize="15sp"/>

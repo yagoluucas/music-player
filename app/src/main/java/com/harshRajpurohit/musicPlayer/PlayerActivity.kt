@@ -29,7 +29,8 @@ class PlayerActivity : AppCompatActivity() {
         var songPosition = 0
         var isPlaying = false
         var musicService: MusicService? = null
-        var repeat = false
+        internal var repeatMode = RepeatMode.QUEUE
+        internal var cycle: String? = null
         var shuffled = false
         var nowPlayingId = ""
         var loudnessEnhancer: LoudnessEnhancer? = null
@@ -105,12 +106,25 @@ class PlayerActivity : AppCompatActivity() {
             else -> emptyList()
         }
         val shuffle = source == "MainActivity" || source == "FavouriteShuffle" || source == "PlaylistDetailsShuffle"
-        val index = if (shuffle) 0 else request.getIntExtra("index", 0)
-        playQueue(if (shuffle) tracks.shuffled() else tracks, index, shuffle, keepQueue = source == "PlayNext")
+        if (shuffle) {
+            val mode = shuffleMode()
+            val scope = if (mode == ShuffleMode.CYCLE) {
+                val name = if (source == "PlaylistDetailsShuffle")
+                    PlaylistActivity.musicPlaylist.ref.getOrNull(PlaylistDetails.currentPlaylistPos)?.name else null
+                cycleScope(source.orEmpty(), name)
+            } else null
+            val heard = scope?.let { PlaybackStore(this).heard(it) }.orEmpty()
+            val plan = planShuffle(tracks, mode, recentIds(), heard)
+            playQueue(plan.tracks, plan.index, shuffle = true, keepQueue = false,
+                scope = scope, resetCycle = plan.reset)
+        } else {
+            playQueue(tracks, request.getIntExtra("index", 0), shuffle = false, keepQueue = source == "PlayNext")
+        }
     }
 
     private fun playQueue(
-        tracks: List<Music>, index: Int, shuffle: Boolean, keepQueue: Boolean, positionMs: Int = 0
+        tracks: List<Music>, index: Int, shuffle: Boolean, keepQueue: Boolean, positionMs: Int = 0,
+        scope: String? = null, resetCycle: Boolean = false
     ) {
         val track = tracks.getOrNull(index)
         if (track == null) {
@@ -126,6 +140,11 @@ class PlayerActivity : AppCompatActivity() {
         musicListPA = ArrayList(tracks)
         songPosition = index
         if (!keepQueue) {
+            if (scope != null) {
+                repeatMode = RepeatMode.STOP
+                if (resetCycle) PlaybackStore(this).resetCycle(scope)
+            } else if (cycle != null) repeatMode = RepeatMode.QUEUE
+            cycle = scope
             shuffled = shuffle
             PlayNext.manualQueue = false
         }
@@ -140,9 +159,18 @@ class PlayerActivity : AppCompatActivity() {
         previousBtnPA.setOnClickListener { MusicService.skip(increment = false) }
         nextBtnPA.setOnClickListener { MusicService.skip(increment = true) }
         repeatBtnPA.setOnClickListener {
-            repeat = !repeat
-            MusicService.checkpoint()
-            renderRepeat()
+            val modes = RepeatMode.entries
+            MaterialAlertDialogBuilder(this@PlayerActivity)
+                .setTitle(if (cycle != null) "Sem repetir até o fim" else "Repetição")
+                .setSingleChoiceItems(modes.map { it.label }.toTypedArray(), repeatMode.ordinal) { dialog, index ->
+                    repeatMode = modes[index]
+                    if (repeatMode != RepeatMode.STOP) cycle = null
+                    MusicService.checkpoint()
+                    renderRepeat()
+                    dialog.dismiss()
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
         }
         favouriteBtnPA.setOnClickListener {
             val track = displayedTrack ?: return@setOnClickListener
@@ -190,8 +218,17 @@ class PlayerActivity : AppCompatActivity() {
             songImgPA.loadCover(track)
             renderFavourite(track)
         }
-        playPauseBtnPA.setIconResource(if (state.isPlaying) R.drawable.pause_icon else R.drawable.play_icon)
-        playPauseBtnPA.contentDescription = if (state.isPlaying) "Pausar" else "Reproduzir"
+        headingPA.setText(if (state.finished) R.string.queue_finished else R.string.now_playing)
+        playPauseBtnPA.setIconResource(when {
+            state.finished -> R.drawable.repeat_icon
+            state.isPlaying -> R.drawable.pause_icon
+            else -> R.drawable.play_icon
+        })
+        playPauseBtnPA.contentDescription = when {
+            state.finished -> "Recomeçar a fila"
+            state.isPlaying -> "Pausar"
+            else -> "Reproduzir"
+        }
         timerBtnPA.setColorFilter(if (state.sleepDeadline != null) accent else muted)
         renderRepeat()
         val duration = musicService?.mediaPlayer?.duration ?: track.duration.toInt()
@@ -209,8 +246,9 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun renderRepeat() = with(binding.repeatBtnPA) {
-        setColorFilter(if (repeat) accent else muted)
-        contentDescription = if (repeat) "Desativar repetição" else "Repetir música"
+        setImageResource(if (repeatMode == RepeatMode.ONE) R.drawable.repeat_one_icon else R.drawable.repeat_icon)
+        setColorFilter(if (repeatMode == RepeatMode.STOP) muted else accent)
+        contentDescription = "Repetição · " + repeatMode.label
     }
 
     private fun renderFavourite(track: Music) = with(binding.favouriteBtnPA) {
