@@ -46,7 +46,7 @@ internal fun Context.forgetRecentTrack(id: String) {
 }
 
 fun Context.rememberTrack(id: String) {
-    if (id.toLongOrNull() == null) return
+    if (id.toLongOrNull() == null && !id.startsWith("old:")) return
     val ids = recentIds()
     if (ids.firstOrNull() == id) return
     getSharedPreferences("HISTORY", Context.MODE_PRIVATE).edit()

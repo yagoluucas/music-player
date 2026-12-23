@@ -15,6 +15,13 @@ class DownloadDeletionTest {
         modifiedAt = 1712345678L, fileSize = 2048L, generation = 100L
     )
 
+    @Test fun recoveredDocumentsAreReadOnlyEvenWhenSizeAndDateAreKnown() {
+        val recovered = selected.copy(id = "old:42.m4a", path = "content://com.android.externalstorage.documents/tree/example")
+        assertTrue(selected.deletionMediaId == 42L)
+        assertTrue(recovered.deletionMediaId == null)
+        assertTrue(selected.copy(id = "0").deletionMediaId == null)
+    }
+
     @Test fun requiresTheSameSnapshotThatWasConfirmed() {
         assertTrue(selected.matchesDownloadForDeletion(selected.copy()))
         assertFalse(selected.matchesDownloadForDeletion(selected.copy(id = "43")))

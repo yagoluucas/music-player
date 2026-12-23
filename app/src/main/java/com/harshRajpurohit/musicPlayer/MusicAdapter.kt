@@ -123,6 +123,7 @@ internal fun showTrackOptions(
     val dialog = MaterialAlertDialogBuilder(context)
         .setView(actions.root)
         .show()
+    if (song.deletionMediaId == null) actions.deleteBtn.visibility = View.GONE
     actions.deleteBtn.setOnClickListener {
         dialog.dismiss()
         deletion.confirm(song)

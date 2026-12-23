@@ -41,6 +41,13 @@
             android:gravity="center_vertical"
             android:minHeight="58dp" android:text="@string/sort_by"
             app:drawableEndCompat="@drawable/order"/>
+        <LinearLayout android:id="@+id/oldMusic"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingVertical="12dp"
+            android:background="?attr/selectableItemBackground" android:focusable="true">
+            <TextView style="@style/TrackTitle" android:text="@string/old_music" android:maxLines="2"/>
+            <TextView style="@style/TrackArtist" android:text="@string/old_folder_hint" android:maxLines="5"/>
+        </LinearLayout>
         <TextView android:id="@+id/about" style="@style/TrackTitle"
             android:background="?attr/selectableItemBackground"
             android:gravity="center_vertical" android:minHeight="58dp"

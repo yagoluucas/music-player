@@ -7,7 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// Retain saved references on disk. Only queue the current, owned MediaStore entries,
+// Retain saved references on disk. Only queue the currently accessible tracks,
 // including after an upgrade where the saved paths are no longer readable.
 internal fun List<Music>.downloadedOnly(
     available: Map<String, Music> = MainActivity.downloadsById

@@ -12,6 +12,10 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 
+// Recovered documents are read-only. Only MediaStore IDs can be checked for deletion.
+internal val Music.deletionMediaId: Long?
+    get() = id.toLongOrNull()?.takeIf { it > 0 }
+
 // The selected item is a snapshot from tracks(). Old saved references without
 // a size, or a different item now occupying the same ID, cannot authorize a delete.
 internal fun Music.matchesDownloadForDeletion(current: Music): Boolean =
@@ -49,7 +53,7 @@ internal class DownloadStorage(private val context: Context) {
         return ids
     }
 
-    private data class Entry(val music: Music, val dateAdded: Long)
+    data class Entry(val music: Music, val dateAdded: Long)
 
     private fun Cursor.number(column: String) = getLong(getColumnIndexOrThrow(column))
     private fun Cursor.text(column: String) = getString(getColumnIndexOrThrow(column))
@@ -76,6 +80,7 @@ internal class DownloadStorage(private val context: Context) {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) queryScoped(::add)
         else queryLegacy(::add)
+        entries.addAll(PreviousLibrary.tracks(context))
 
         val sort = when (order) {
             1 -> compareBy<Entry> { it.music.title.lowercase() }
@@ -83,7 +88,7 @@ internal class DownloadStorage(private val context: Context) {
             3 -> compareBy<Entry> { it.music.displayArtist.lowercase() }
             else -> compareByDescending<Entry> { it.dateAdded }
         }
-        entries.sortWith(sort.thenByDescending { it.music.id.toLong() })
+        entries.sortWith(sort.thenByDescending { it.music.id.toLongOrNull() }.thenBy { it.music.id })
         return entries.mapTo(arrayListOf()) { it.music }
     }
 
@@ -121,7 +126,7 @@ internal class DownloadStorage(private val context: Context) {
     /** Call on IO after confirmation, using the exact track shown to the user. */
     @Suppress("DEPRECATION")
     fun deleteTrack(song: Music): Boolean {
-        val id = song.id.toLongOrNull()?.takeIf { it > 0 } ?: return false
+        val id = song.deletionMediaId ?: return false
         val uri = ContentUris.withAppendedId(collection, id)
         if (song.path != uri.toString()) return false
 
