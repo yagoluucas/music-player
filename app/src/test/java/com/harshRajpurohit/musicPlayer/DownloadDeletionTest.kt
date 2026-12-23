@@ -15,11 +15,41 @@ class DownloadDeletionTest {
         modifiedAt = 1712345678L, fileSize = 2048L, generation = 100L
     )
 
-    @Test fun recoveredDocumentsAreReadOnlyEvenWhenSizeAndDateAreKnown() {
+    @Test fun recoveredDocumentsNeverUseTheMediaStoreDeletionPath() {
         val recovered = selected.copy(id = "old:42.m4a", path = "content://com.android.externalstorage.documents/tree/example")
         assertTrue(selected.deletionMediaId == 42L)
         assertTrue(recovered.deletionMediaId == null)
         assertTrue(selected.copy(id = "0").deletionMediaId == null)
+    }
+
+    @Test fun recoveredDocumentMustBeTheExactConfirmedAudioInTheOldFolder() {
+        val name = "Faixa.mp3"
+        val id = "$OLD_FOLDER_ID/$name"
+        val track = selected.copy(
+            id = "old:$name", generation = selected.modifiedAt * 1000 + 101,
+            path = "content://com.android.externalstorage.documents/tree/example"
+        )
+        fun matches(
+            document: String = id, display: String = name, mime: String = "audio/mpeg",
+            size: Long = track.fileSize, modified: Long = track.generation
+        ) = track.matchesPreviousDocument(name, document, display, mime, size, modified)
+        assertTrue(matches())
+        assertFalse(matches(document = "primary:Download/$name"))
+        assertFalse(matches(document = "$OLD_FOLDER_ID/sub/$name"))
+        assertFalse(matches(display = "Outra.mp3"))
+        assertFalse(matches(mime = "video/mp4"))
+        assertFalse(matches(size = track.fileSize + 1))
+        assertFalse(matches(modified = track.generation + 1))
+        assertFalse(matches(modified = 0))
+    }
+
+    @Test fun voiceMessagesAndUnrelatedFilesCannotBeDeletedViaTheRecoveredLibrary() {
+        val track = selected.copy(generation = selected.modifiedAt * 1000)
+        for (name in listOf("PTT-123.mp3", "WhatsApp Audio.m4a", "notas.txt", ".oculta.wav", "../Outra.mp3")) {
+            assertFalse(track.matchesPreviousDocument(
+                name, "$OLD_FOLDER_ID/$name", name, "audio/mpeg", track.fileSize, track.generation
+            ))
+        }
     }
 
     @Test fun requiresTheSameSnapshotThatWasConfirmed() {

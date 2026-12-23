@@ -1,0 +1,11 @@
+<resources>
+    <string name="delete_folder_title">Permitir exclusão de músicas antigas?</string>
+    <string name="delete_folder_instructions">O Android precisa autorizar alterações nesta pasta. Em Downloads, abra MinhasMusicas e toque em “Usar esta pasta”. O Muusica guardará essa permissão quando possível e sempre pedirá confirmação antes de excluir uma música.</string>
+    <string name="delete_choose_folder">Escolher pasta</string>
+    <string name="delete_wrong_folder">Pasta incorreta. Selecione Downloads/MinhasMusicas no armazenamento interno.</string>
+    <string name="delete_folder_read_only">A pasta continua em modo de leitura. Autorize alterações ao selecionar Downloads/MinhasMusicas.</string>
+    <string name="delete_folder_unavailable">Não foi possível abrir o seletor de pastas do Android.</string>
+    <string name="delete_old_file_message">“%1$s” será apagada permanentemente e sairá dos favoritos, das playlists e da fila.\n\nDownloads/MinhasMusicas/%2$s</string>
+    <string name="delete_file_changed">O arquivo mudou ou não está mais disponível. Atualize a biblioteca e tente de novo.</string>
+    <string name="delete_unsupported">O Android não permite excluir este arquivo pelo app.</string>
+</resources>

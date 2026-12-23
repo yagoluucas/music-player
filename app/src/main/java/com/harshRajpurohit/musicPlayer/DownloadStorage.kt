@@ -1,9 +1,11 @@
 package com.harshRajpurohit.musicPlayer
 
+import android.app.PendingIntent
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.MediaStore.Audio.Media
@@ -12,7 +14,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 
-// Recovered documents are read-only. Only MediaStore IDs can be checked for deletion.
+// Recovered documents use DocumentsContract instead of a numeric MediaStore ID.
 internal val Music.deletionMediaId: Long?
     get() = id.toLongOrNull()?.takeIf { it > 0 }
 
@@ -123,31 +125,31 @@ internal class DownloadStorage(private val context: Context) {
         }
     }
 
-    /** Call on IO after confirmation, using the exact track shown to the user. */
-    @Suppress("DEPRECATION")
-    fun deleteTrack(song: Music): Boolean {
-        val id = song.deletionMediaId ?: return false
-        val uri = ContentUris.withAppendedId(collection, id)
-        if (song.path != uri.toString()) return false
+    private data class Target(val uri: Uri, val expected: Map<String, String>)
 
-        // Recheck the same identity in the DELETE itself. Never fall back to an
-        // unguarded delete, a collection URI, or direct deletion of a shared file.
+    /** The native confirmation flow repeats the same checks on a fresh query. */
+    @Suppress("DEPRECATION")
+    private fun deletionTarget(song: Music): Target? {
+        val id = song.deletionMediaId ?: return null
+        val uri = ContentUris.withAppendedId(collection, id)
+        if (song.path != uri.toString()) return null
+
         val expected = linkedMapOf(
             Media._ID to song.id,
             Media.DATE_MODIFIED to song.modifiedAt.toString(),
             Media.SIZE to song.fileSize.toString()
         )
         resolver.query(uri, fields, null, null, null)?.use { row ->
-            if (row.count != 1 || !row.moveToFirst()) return false
-            val displayName = row.text(Media.DISPLAY_NAME) ?: return false
+            if (row.count != 1 || !row.moveToFirst()) return null
+            val displayName = row.text(Media.DISPLAY_NAME) ?: return null
             expected[Media.DISPLAY_NAME] = displayName
             val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                if (row.number(Media.IS_PENDING) != 0L) return false
+                if (row.number(Media.IS_PENDING) != 0L) return null
                 expected[Media.RELATIVE_PATH] = DOWNLOAD_FOLDER
                 expected[Media.OWNER_PACKAGE_NAME] = context.packageName
                 expected[Media.IS_PENDING] = "0"
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    if (row.number(Media.IS_TRASHED) != 0L) return false
+                    if (row.number(Media.IS_TRASHED) != 0L) return null
                     expected[Media.GENERATION_MODIFIED] = song.generation.toString()
                     expected[Media.IS_TRASHED] = "0"
                 }
@@ -155,19 +157,31 @@ internal class DownloadStorage(private val context: Context) {
                     displayName, row.text(Media.RELATIVE_PATH), row.text(Media.OWNER_PACKAGE_NAME), context.packageName
                 )
             } else {
-                expected[Media.DATA] = row.text(Media.DATA) ?: return false
+                expected[Media.DATA] = row.text(Media.DATA) ?: return null
                 downloadName(displayName)
-            } ?: return false
-            if (!song.matchesDownloadForDeletion(row.track(name))) return false
-        } ?: return false
+            } ?: return null
+            if (!song.matchesDownloadForDeletion(row.track(name))) return null
+        } ?: return null
+        val actualSize = try {
+            resolver.openFileDescriptor(uri, "r")?.use { it.statSize }
+        } catch (_: FileNotFoundException) {
+            return null
+        }
+        return if (actualSize == song.fileSize) Target(uri, expected) else null
+    }
 
+    @RequiresApi(Build.VERSION_CODES.R)
+    fun systemDeleteRequest(song: Music): PendingIntent? {
+        val target = deletionTarget(song) ?: return null
+        return MediaStore.createDeleteRequest(resolver, listOf(target.uri))
+    }
+
+    /** Call on IO after confirmation, using the exact track shown to the user. */
+    @Suppress("DEPRECATION")
+    fun deleteTrack(song: Music): Boolean {
+        val (uri, expected) = deletionTarget(song) ?: return false
         fun removeRow(): Boolean {
-            val actualSize = try {
-                resolver.openFileDescriptor(uri, "r")?.use { it.statSize }
-            } catch (_: FileNotFoundException) {
-                return false
-            }
-            if (actualSize != song.fileSize) return false
+            // Never retry with a collection URI or without the identity filters.
             val where = expected.keys.joinToString(" AND ") { "$it = ?" }
             return resolver.delete(uri, where, expected.values.toTypedArray()) == 1
         }
