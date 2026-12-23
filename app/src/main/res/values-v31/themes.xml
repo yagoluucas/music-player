@@ -1,0 +1,5 @@
+<resources>
+    <style name="splash_screen" parent="PlayerTheme">
+        <item name="android:windowSplashScreenBackground">@color/surface_base</item>
+    </style>
+</resources>

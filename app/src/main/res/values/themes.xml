@@ -41,5 +41,7 @@
     <style name="Ocean" parent="PlayerTheme"><item name="themeColor">@color/cool_blue</item></style>
     <style name="Violet" parent="PlayerTheme"><item name="themeColor">@color/purple_500</item></style>
     <style name="Mint" parent="PlayerTheme"><item name="themeColor">@color/cool_green</item></style>
-    <style name="splash_screen" parent="PlayerTheme"/>
+    <style name="splash_screen" parent="PlayerTheme">
+        <item name="android:windowBackground">@drawable/splash_screen</item>
+    </style>
 </resources>
