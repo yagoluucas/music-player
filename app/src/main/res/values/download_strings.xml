@@ -62,4 +62,8 @@
         <item quantity="one">Baixar %1$d música</item>
         <item quantity="other">Baixar %1$d músicas</item>
     </plurals>
+    <string name="download_finish_first">Conclua a operação atual antes de compartilhar outro link.</string>
+    <string name="playlist_replace_title">Substituir a seleção atual?</string>
+    <string name="playlist_replace_preview">O novo link vai fechar a prévia e descartar as marcações atuais.</string>
+    <string name="playlist_replace_pending">O novo pedido vai substituir a lista de pendências. As músicas já salvas continuam na biblioteca.</string>
 </resources>

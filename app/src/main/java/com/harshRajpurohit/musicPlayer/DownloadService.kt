@@ -31,6 +31,7 @@ class DownloadService : Service() {
     private val scope = MainScope()
     private var job: Job? = null
     private var timedOut = false
+    private var interrupted: DownloadResult? = null
 
     override fun onBind(intent: Intent?) = null
 
@@ -68,6 +69,7 @@ class DownloadService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        interrupted = request.previous
         val initial = DownloadStatus("Preparando…", running = true)
         startForeground(NOTIFICATION_ID, notification(initial))
         mutableState.value = initial
@@ -81,7 +83,8 @@ class DownloadService : Service() {
                 DownloadStatus("Não foi possível conferir a biblioteca. Atualize a lista e tente de novo.", error = true)
             }
             if (scope.isActive) {
-                mutableState.value = result
+                mutableState.value = result.copy(result = result.result ?: interrupted)
+                interrupted = null
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 job = null
                 stopSelf()
@@ -154,7 +157,7 @@ class DownloadService : Service() {
         if (state.value.running) {
             mutableState.value = DownloadStatus(
                 if (timedOut) "Tempo de download esgotado." else "Download interrompido.",
-                error = true
+                error = true, result = interrupted
             )
         }
         super.onDestroy()
@@ -182,7 +185,9 @@ class DownloadService : Service() {
         private const val NOTIFICATION_ID = 503
         // The service runs in this process with START_NOT_STICKY. Never marshal thousands of
         // titles via Binder, nor resume an authorized operation after process death.
-        private data class Request(val batch: DownloadBatch, val authorized: Boolean)
+        private data class Request(
+            val batch: DownloadBatch, val authorized: Boolean, val previous: DownloadResult?
+        )
         private var pending: Request? = null
         private const val CANCEL = "cancel"
 
@@ -191,18 +196,22 @@ class DownloadService : Service() {
 
         internal fun start(context: Context, batch: DownloadBatch, authorized: Boolean = false) {
             if (state.value.running || pending != null || batch.selectedIds.isEmpty()) return
-            pending = Request(batch, authorized)
+            val previous = state.value.result?.takeIf { it.missing.isNotEmpty() }
+            pending = Request(batch, authorized, previous)
             try {
                 ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
                 mutableState.value = DownloadStatus("Preparando…", running = true)
             } catch (_: IllegalStateException) {
                 pending = null
-                mutableState.value = DownloadStatus("Abra o app e tente de novo.", error = true)
+                mutableState.value = DownloadStatus("Abra o app e tente de novo.", error = true, result = previous)
             }
         }
 
         internal fun clearResult() {
-            if (!state.value.running) mutableState.value = DownloadStatus()
+            // A paste, share or change of radio button must not discard a pending retry.
+            if (!state.value.running && state.value.result?.missing.isNullOrEmpty()) {
+                mutableState.value = DownloadStatus()
+            }
         }
 
         internal fun cancel(context: Context) {

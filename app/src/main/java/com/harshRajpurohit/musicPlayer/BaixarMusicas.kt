@@ -104,11 +104,11 @@ class BaixarMusicas : AppCompatActivity() {
                 val dialog = MaterialAlertDialogBuilder(this@BaixarMusicas)
                     .setTitle(R.string.playlist_pending)
                     .setMessage(result.missing.joinToString("\n") { titles[it].orEmpty() })
-                    .setPositiveButton(R.string.playlist_retry) { _, _ -> requestDownload(result.retry()) }
+                    .setPositiveButton(R.string.playlist_retry) { _, _ -> requestDownload(result.retry(), continuing = true) }
                     .setNegativeButton(R.string.cancel, null)
                 if (result.batch.playlistName != null && result.ready.isNotEmpty()) {
                     dialog.setNeutralButton(R.string.playlist_save_available) { _, _ ->
-                        requestDownload(result.availableOnly())
+                        requestDownload(result.availableOnly(), continuing = true)
                     }
                 }
                 actionDialog = dialog.show()
@@ -226,13 +226,22 @@ class BaixarMusicas : AppCompatActivity() {
         lifecycleScope.launch {
             // Wait until the same text listener used by paste can update modes and preview.
             lifecycle.withStarted {
-                actionDialog?.dismiss()
-                playlist.pendingBatch = null
-                showOptions(false)
-                hideKeyboard()
-                binding.trackMode.isChecked = true
-                binding.link.setText(url)
-                binding.downloadForm.scrollTo(0, 0)
+                if (playlist.pendingBatch != null || actionDialog?.isShowing == true ||
+                    importing || DownloadService.state.value.running
+                ) {
+                    Toast.makeText(this@BaixarMusicas, R.string.download_finish_first, Toast.LENGTH_SHORT).show()
+                    return@withStarted
+                }
+                val openShared = {
+                    showOptions(false)
+                    hideKeyboard()
+                    binding.trackMode.isChecked = true
+                    binding.link.setText(url)
+                    binding.downloadForm.scrollTo(0, 0)
+                }
+                if (playlist.state.value is PlaylistPreview.Ready) {
+                    confirmReplace(R.string.playlist_replace_preview, openShared)
+                } else openShared()
             }
         }
     }
@@ -309,7 +318,21 @@ class BaixarMusicas : AppCompatActivity() {
         }
     }
 
-    private fun requestDownload(batch: DownloadBatch) {
+    private fun confirmReplace(message: Int, proceed: () -> Unit) {
+        actionDialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.playlist_replace_title)
+            .setMessage(message)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.playlist_create_continue) { _, _ -> proceed() }
+            .show()
+    }
+
+    private fun requestDownload(batch: DownloadBatch, continuing: Boolean = false) {
+        val previous = DownloadService.state.value.result
+        if (!continuing && previous != null && previous.missing.isNotEmpty()) {
+            confirmReplace(R.string.playlist_replace_pending) { requestDownload(batch, continuing = true) }
+            return
+        }
         if (batch.selectedIds.isEmpty() || playlist.pendingBatch != null || DownloadService.state.value.running) return
         val prefs = getSharedPreferences("downloads", MODE_PRIVATE)
         val permission = when {
