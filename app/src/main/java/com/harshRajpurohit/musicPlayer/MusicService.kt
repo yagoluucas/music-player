@@ -2,6 +2,7 @@ package com.harshRajpurohit.musicPlayer
 
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.AudioAttributes
@@ -9,6 +10,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
+import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import android.support.v4.media.MediaMetadataCompat
@@ -16,6 +18,7 @@ import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.media.AudioFocusRequestCompat
@@ -44,11 +47,124 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
 
         private val current = MutableLiveData<Playback?>(null)
         val playback: LiveData<Playback?> = current
+
+        private var store: PlaybackStore? = null
+        private var starting = false
+        private var pendingPosition = 0
+
+        // Restore only a paused dock. Audio focus, foreground service and
+        // playback notification wait for an explicit Play action.
+        internal suspend fun restore(context: Context, library: Map<String, Music>? = null) {
+            if (current.value != null || starting || !context.hasAudioAccess()) return
+            val storage = PlaybackStore(context.applicationContext)
+            val (saved, queue) = withContext(Dispatchers.IO) {
+                val saved = storage.read() ?: return@withContext null
+                val available = library ?: try {
+                    context.readTracks(context.savedOrder()).associateBy(Music::id)
+                } catch (_: SecurityException) {
+                    return@withContext null
+                }
+                val queue = saved.restore(available) ?: return@withContext null
+                saved to queue
+            } ?: return
+            // A song selected while the library was loading always wins.
+            if (current.value != null || starting) return
+            store = storage
+            PlayerActivity.musicListPA = queue.tracks
+            PlayerActivity.songPosition = queue.index
+            PlayerActivity.repeat = saved.repeat
+            PlayerActivity.shuffled = saved.shuffled
+            PlayNext.playNextList = if (saved.manualQueue) ArrayList(queue.tracks) else arrayListOf()
+            showPaused(queue.tracks[queue.index], queue.positionMs)
+            if (queue.tracks.size != saved.ids.size) queueChanged()
+        }
+
+        private fun showPaused(track: Music, position: Int) {
+            pendingPosition = position
+            PlayerActivity.nowPlayingId = track.id
+            current.value = Playback(track, false)
+        }
+
+        internal fun start(context: Context, position: Int = 0): Boolean {
+            try {
+                ContextCompat.startForegroundService(context, Intent(context, MusicService::class.java))
+            } catch (_: SecurityException) {
+                Toast.makeText(context, "Sem permissão para abrir este arquivo.", Toast.LENGTH_SHORT).show()
+                return false
+            } catch (_: IllegalStateException) {
+                Toast.makeText(context, "Abra o app para iniciar a reprodução.", Toast.LENGTH_SHORT).show()
+                return false
+            }
+            if (store == null) store = PlaybackStore(context.applicationContext)
+            starting = true
+            pendingPosition = position
+            return true
+        }
+
+        internal fun toggle(context: Context) {
+            val service = PlayerActivity.musicService
+            if (service != null) service.handlePlayPause()
+            else if (!starting && current.value != null) start(context, pendingPosition)
+        }
+
+        internal fun skip(increment: Boolean) {
+            val service = PlayerActivity.musicService
+            if (service != null) return service.prevNextSong(increment)
+            if (current.value == null || starting) return
+            setSongPosition(increment)
+            val track = PlayerActivity.musicListPA.getOrNull(PlayerActivity.songPosition) ?: return
+            showPaused(track, 0)
+            checkpoint()
+        }
+
+        internal fun positionMs(): Int = if (starting) pendingPosition
+            else PlayerActivity.musicService?.mediaPlayer?.currentPosition ?: pendingPosition
+
+        internal fun seekToPosition(position: Int) {
+            val state = current.value ?: return
+            val service = PlayerActivity.musicService
+            if (service?.mediaPlayer != null) return service.seekTo(position)
+            pendingPosition = state.track.resumeOffset(position)
+            checkpoint()
+            current.value = state
+        }
+
+        internal fun queueChanged(position: Int = positionMs()) {
+            store?.saveQueue(PlayerActivity.musicListPA, PlayNext.playNextList.isNotEmpty(), PlayerActivity.shuffled)
+            checkpoint(position)
+        }
+
+        internal fun checkpoint(position: Int = positionMs()) {
+            val index = PlayerActivity.songPosition
+            val track = PlayerActivity.musicListPA.getOrNull(index) ?: return
+            store?.savePosition(track.id, index, position, PlayerActivity.repeat)
+        }
+
+        internal fun onTrackDeleted(id: String) {
+            val state = current.value ?: return
+            val service = PlayerActivity.musicService
+            if (state.track.id == id) {
+                val track = PlayerActivity.musicListPA.getOrNull(PlayerActivity.songPosition)
+                if (track == null) {
+                    if (service != null) service.stopPlayback()
+                    else {
+                        store?.clear()
+                        PlayerActivity.nowPlayingId = ""
+                        current.value = null
+                    }
+                    return
+                }
+                if (service != null) service.createMediaPlayer(startPlaying = service.playWhenReady)
+                else showPaused(track, 0)
+            }
+            queueChanged()
+        }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var coverJob: Job? = null
     private var timerJob: Job? = null
+    private var checkpointJob: Job? = null
     private var cover: Bitmap? = null
     private lateinit var session: MediaSessionCompat
     private lateinit var headphones: HeadphoneMonitor
@@ -82,23 +198,21 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        starting = false
         PlayerActivity.musicService = this
-        createMediaPlayer()
-        // The queue is in memory. A fresh process has no track to resume.
+        createMediaPlayer(startAtMs = pendingPosition)
         return START_NOT_STICKY
     }
 
-    internal fun onTrackDeleted(id: String) {
-        if (current.value?.track?.id == id) createMediaPlayer(startPlaying = playWhenReady)
-    }
-
-    private fun createMediaPlayer(startPlaying: Boolean = true) {
+    private fun createMediaPlayer(startPlaying: Boolean = true, startAtMs: Int = 0) {
         val track = PlayerActivity.musicListPA.getOrNull(PlayerActivity.songPosition)
             ?: return stopPlayback()
 
         releasePlayer()
+        pendingPosition = startAtMs
         playWhenReady = startPlaying
         PlayerActivity.nowPlayingId = track.id
+        checkpoint()
         current.value = Playback(track, startPlaying, current.value?.sleepDeadline)
         session.isActive = true
         updateSessionState()
@@ -126,27 +240,49 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
                 if (completed === mediaPlayer && PlayerActivity.isPlaying) {
                     if (PlayerActivity.repeat) {
                         completed.start()
+                        checkpoint(0)
                         updateSessionState()
                     } else {
                         prevNextSong(increment = true)
                     }
                 }
             }
-            player.setOnSeekCompleteListener { if (it === mediaPlayer) updateSessionState() }
             player.setOnPreparedListener { ready ->
                 if (ready !== preparing) return@setOnPreparedListener
-                preparing = null
-                mediaPlayer = ready
-                PlayerActivity.loudnessEnhancer = runCatching {
-                    LoudnessEnhancer(ready.audioSessionId).apply { enabled = true }
-                }.getOrNull()
-                if (playWhenReady) playMusic() else publish(false)
-                if (mediaPlayer === ready) loadCover(track)
+                // Do not play even a short burst of the beginning before the seek completes.
+                if (pendingPosition in 1 until ready.duration) {
+                    ready.setOnSeekCompleteListener { finishPreparation(it, track) }
+                    ready.seekPrecisely(pendingPosition)
+                } else finishPreparation(ready, track)
             }
             player.prepareAsync()
         } catch (_: Exception) {
             playbackError()
         }
+    }
+
+    private fun finishPreparation(ready: MediaPlayer, track: Music) {
+        if (ready !== preparing) return
+        preparing = null
+        mediaPlayer = ready
+        ready.setOnSeekCompleteListener {
+            if (it === mediaPlayer) {
+                checkpoint()
+                updateSessionState()
+                if (!playWhenReady) current.value = current.value?.copy(isPlaying = false)
+            }
+        }
+        PlayerActivity.loudnessEnhancer = runCatching {
+            LoudnessEnhancer(ready.audioSessionId).apply { enabled = true }
+        }.getOrNull()
+        if (playWhenReady) playMusic() else publish(false)
+        if (mediaPlayer === ready) loadCover(track)
+    }
+
+    private fun MediaPlayer.seekPrecisely(position: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            seekTo(position.toLong(), MediaPlayer.SEEK_CLOSEST)
+        } else seekTo(position)
     }
 
     private fun playbackError() {
@@ -214,12 +350,22 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
 
     fun seekTo(position: Int) {
         val player = mediaPlayer ?: return
-        player.seekTo(position.coerceIn(0, player.duration.coerceAtLeast(0)))
+        val target = position.coerceIn(0, player.duration.coerceAtLeast(0))
+        player.seekPrecisely(target)
+        checkpoint(target)
     }
 
     private fun publish(playing: Boolean) {
         val state = current.value ?: return
         PlayerActivity.isPlaying = playing && mediaPlayer != null
+        checkpoint()
+        checkpointJob?.cancel()
+        if (PlayerActivity.isPlaying) checkpointJob = scope.launch {
+            while (true) {
+                delay(5_000L)
+                checkpoint()
+            }
+        }
         current.value = state.copy(isPlaying = playing)
         updateSessionState()
         showNotification(state.track)
@@ -235,7 +381,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
         session.setPlaybackState(
             PlaybackStateCompat.Builder()
                 .setState(
-                    state, player?.currentPosition?.toLong() ?: 0L,
+                    state, positionMs().toLong(),
                     if (state == PlaybackStateCompat.STATE_PLAYING) 1f else 0f
                 )
                 .setActions(
@@ -299,6 +445,7 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
     }
 
     private fun releasePlayer() {
+        checkpointJob?.cancel()
         coverJob?.cancel()
         cover = null
         playWhenReady = false
@@ -322,18 +469,25 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
     }
 
     fun stopPlayback() {
+        // Explicit Stop/Encerrar dismisses the saved session too.
+        store?.clear()
         clearPlayback()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!playWhenReady) stopPlayback()
+        checkpoint()
+        if (!playWhenReady) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
         super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
         headphones.stop()
+        if (current.value != null) checkpoint()
         clearPlayback()
         scope.cancel()
         session.release()

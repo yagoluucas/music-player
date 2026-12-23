@@ -8,16 +8,26 @@ Abra a [versão mais recente](https://github.com/yagoluucas/music-player/release
 
 A partir da versão 2.2.0, o Muusica consulta as [releases públicas do projeto](https://github.com/yagoluucas/music-player/releases) ao abrir. Para conferir a qualquer momento, toque em **Configurações → Verificar atualizações**. Se houver uma versão mais nova, toque em **Baixar APK**, abra o arquivo e confirme a atualização no Android. Mantenha a instalação atual para preservar a biblioteca e as playlists.
 
-1. Em `app/build.gradle.kts`, aumente o `versionCode` e o `versionName`. A versão 2.3.1 usa o código 17.
+1. Em `app/build.gradle.kts`, aumente o `versionCode` e o `versionName`. A versão 2.4.0 usa o código 18.
 2. Na raiz deste projeto, execute `.\gerar-apk.ps1` no PowerShell com o usuário do Windows que possui a chave original. O script compila, executa os testes, assina, confere o certificado e salva o arquivo em `dist`.
-3. No GitHub, [crie uma release](https://github.com/yagoluucas/music-player/releases/new) com a tag correspondente, por exemplo `v2.3.1`, e anexe o arquivo assinado `Muusica-2.3.1.apk` sem mudar o nome. Publique como versão estável mais recente. Um commit, um rascunho ou uma prévia não acionam o aviso.
+3. No GitHub, [crie uma release](https://github.com/yagoluucas/music-player/releases/new) com a tag correspondente, por exemplo `v2.4.0`, e anexe o arquivo assinado `Muusica-2.4.0.apk` sem mudar o nome. Publique como versão estável mais recente. Um commit, um rascunho ou uma prévia não acionam o aviso.
 4. Confira no celular usando a opção em Configurações. A checagem automática ao abrir tem intervalo de seis horas. Com notificações permitidas, o Android também pode checar em segundo plano a cada doze horas, conforme a conexão e a bateria. Após reiniciar o celular, abra o Muusica para agendar as verificações novamente.
 
 O identificador `br.com.yagoluucas.muusica` e a assinatura precisam permanecer os mesmos. Guarde a chave privada e a senha em um backup protegido. A senha local usa a proteção da conta do Windows. Não publique chaves, senhas ou arquivos de cookies.
 
 Com o GitHub CLI autenticado, use `.\gerar-apk.ps1 -Publicar` no Windows para compilar, testar, assinar e publicar em um comando. Execute no commit já enviado ao GitHub e com o repositório limpo.
 
+## Letras e reprodução
+
+Na tela de reprodução, toque em **Letra** para trocar a capa pela letra. Toque em um verso sincronizado para ir àquele trecho. Depois de rolar a letra manualmente, toque em **Acompanhar** para voltar à rolagem automática. Em **Ajustar tempo**, use os botões de menos e mais para adiantar ou atrasar a letra em passos de meio segundo. O ajuste vale só para a música atual.
+
+O app procura a letra ao salvar cada download e quando você abre **Letra** em uma faixa que ainda não tem uma cópia local. A consulta ao [LRCLIB](https://lrclib.net/docs) envia título e artista. O app compara a duração no celular e salva a letra encontrada para uso offline. Clipes, remixes e versões ao vivo podem ter outra duração. Algumas gravações têm apenas texto ou não têm letra disponível.
+
+Ao reabrir o app, a última sessão volta em pausa. A fila mantém a ordem das músicas, inclusive no aleatório, e ignora arquivos removidos. A posição é salva ao pausar, mudar de trecho e sair da tela, além de uma vez a cada cinco segundos durante a reprodução. **Encerrar** na notificação descarta a sessão.
+
 ## Biblioteca e downloads
+
+No YouTube ou YouTube Music, toque em **Compartilhar → Muusica**. O app abre o link em **Downloads**. Para links que contêm vídeo e playlist, escolha **Música** ou **Playlist**. O áudio só começa a baixar quando você confirma.
 
 Em **Downloads → Playlist**, cole um link de playlist do YouTube ou YouTube Music. Toque em **Ver músicas** se a prévia ainda não tiver aberto. A lista mostra as capas, os títulos e as durações que o YouTube disponibiliza. Todas as faixas disponíveis começam marcadas. Toque na faixa para mudar a seleção ou em **Desmarcar todas** para começar do zero. Toque em **Baixar músicas selecionadas** para confirmar. Você pode navegar pelas outras abas enquanto o download continua.
 

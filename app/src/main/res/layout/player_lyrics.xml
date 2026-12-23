@@ -1,0 +1,114 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingBottom="8dp"
+    android:visibility="gone">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/lines"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:foreground="@drawable/lyrics_edges"
+            android:clipToPadding="false"
+            android:overScrollMode="never" />
+        <LinearLayout
+            android:id="@+id/notice"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingStart="28dp"
+            android:paddingEnd="28dp"
+            android:gravity="center"
+            android:orientation="vertical">
+            <ProgressBar
+                android:id="@+id/loading"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginBottom="12dp" />
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="16sp"
+                android:textColor="@color/ink_muted"
+                android:text="@string/lyrics_loading" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/retry"
+                style="@style/LyricsAction"
+                android:textColor="?attr/themeColor"
+                android:text="@string/lyrics_retry"
+                android:visibility="gone" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/footer"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:paddingStart="28dp"
+        android:paddingEnd="20dp"
+        android:gravity="center_vertical"
+        android:visibility="gone">
+        <TextView
+            android:id="@+id/source"
+            style="@style/TrackArtist"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_marginTop="0dp"
+            android:text="@string/lyrics_source" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/follow"
+            style="@style/LyricsAction"
+            android:text="@string/lyrics_follow"
+            android:textColor="?attr/themeColor"
+            android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/adjust"
+            style="@style/LyricsAction"
+            android:text="@string/lyrics_adjust" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/timing"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:gravity="center_vertical"
+        android:visibility="gone">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/earlier"
+            style="@style/LyricsStep"
+            android:contentDescription="@string/lyrics_earlier"
+            android:text="−" />
+        <TextView
+            android:id="@+id/offset"
+            style="@style/TrackTitle"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:textSize="15sp"
+            android:accessibilityLiveRegion="polite" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/later"
+            style="@style/LyricsStep"
+            android:contentDescription="@string/lyrics_later"
+            android:text="+" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/reset"
+            style="@style/LyricsAction"
+            android:text="@string/lyrics_reset" />
+        <ImageButton
+            android:id="@+id/done"
+            style="@style/Control"
+            android:contentDescription="@string/lyrics_done"
+            app:srcCompat="@drawable/check_icon"
+            app:tint="?attr/themeColor" />
+    </LinearLayout>
+</LinearLayout>

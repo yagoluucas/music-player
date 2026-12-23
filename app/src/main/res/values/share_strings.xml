@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_invalid_youtube">Compartilhe um link de música ou playlist do YouTube ou YouTube Music.</string>
+    <string name="share_track_and_playlist">Baixe só esta música ou toque em Playlist para escolher outras faixas.</string>
+</resources>

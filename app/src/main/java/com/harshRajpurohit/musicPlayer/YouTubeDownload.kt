@@ -174,6 +174,7 @@ internal class YouTubeDownload(
             } ?: throw YoutubeDLException("missing audio output")
             status("Salvando na biblioteca…")
             storage.publish(audio)
+            LyricsRepository.prefetch(context, audio)
         } finally {
             work.deleteRecursively()
         }

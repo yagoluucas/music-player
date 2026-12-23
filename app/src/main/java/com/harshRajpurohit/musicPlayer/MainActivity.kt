@@ -104,6 +104,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        if (MusicService.playback.value != null) MusicService.checkpoint()
         if (observing) contentResolver.unregisterContentObserver(mediaChanges)
         observing = false
         reload?.cancel()
@@ -132,6 +133,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             showResults()
+            MusicService.restore(this@MainActivity, downloadsById)
         }
     }
 

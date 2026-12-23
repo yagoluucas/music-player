@@ -2,6 +2,7 @@ package com.harshRajpurohit.musicPlayer
 
 import android.Manifest
 import android.content.ClipboardManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withStarted
 import com.harshRajpurohit.musicPlayer.databinding.ActivityBaixarMusicasBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -82,18 +84,23 @@ class BaixarMusicas : AppCompatActivity() {
             link.doOnTextChanged { text, _, _, added ->
                 linkError.isVisible = false
                 paste.setText(if (text.isNullOrEmpty()) R.string.download_paste else R.string.download_clear)
+                val parsed = YouTubeLink.parse(text.toString())
+                updateSubtitle(parsed)
                 // A view restored after rotation must not replace the user's current selection.
                 if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@doOnTextChanged
                 playlist.close()
                 DownloadService.clearResult()
-                val parsed = YouTubeLink.parse(text.toString()) ?: return@doOnTextChanged
+                if (parsed == null) return@doOnTextChanged
                 when {
                     parsed.videoId == null -> playlistMode.isChecked = true
                     parsed.playlistId == null -> trackMode.isChecked = true
                 }
-                // A paste can come from our button or the keyboard. Never start audio on paste.
-                if (added > 1 && playlistMode.isChecked && parsed.playlistId != null) {
-                    startDownload()
+                // Both paste and Android shares may preview a list, never download audio.
+                if (added > 1 && playlistMode.isChecked && parsed.playlistId != null &&
+                    !importing && !DownloadService.state.value.running
+                ) {
+                    hideKeyboard()
+                    playlist.open(parsed)
                 }
             }
             paste.setOnClickListener {
@@ -108,6 +115,7 @@ class BaixarMusicas : AppCompatActivity() {
             }
             modes.setOnCheckedChangeListener { _, _ ->
                 linkError.isVisible = false
+                updateSubtitle(YouTubeLink.parse(link.text.toString()))
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                     playlist.close()
                     DownloadService.clearResult()
@@ -151,6 +159,47 @@ class BaixarMusicas : AppCompatActivity() {
                     .collect { (download, preview) -> render(download, preview) }
             }
         }
+        if (savedInstanceState == null) receiveShare(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receiveShare(intent)
+    }
+
+    private fun receiveShare(request: Intent) {
+        if (request.action != Intent.ACTION_SEND || request.type != "text/plain") return
+        val url = try {
+            // Only read text. Never open a sender-provided URI or stream.
+            val text = request.getCharSequenceExtra(Intent.EXTRA_TEXT)
+                ?: request.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
+            YouTubeLink.sharedUrl(text)
+        } catch (_: RuntimeException) {
+            null // Malformed extras received from another app.
+        }
+        if (url == null) {
+            Toast.makeText(this, R.string.share_invalid_youtube, Toast.LENGTH_LONG).show()
+            return
+        }
+        lifecycleScope.launch {
+            // Wait until the same text listener used by paste can update modes and preview.
+            lifecycle.withStarted {
+                playlist.pendingIds = null
+                showOptions(false)
+                hideKeyboard()
+                binding.trackMode.isChecked = true
+                binding.link.setText(url)
+                binding.downloadForm.scrollTo(0, 0)
+            }
+        }
+    }
+
+    private fun updateSubtitle(parsed: YouTubeLink?) = with(binding) {
+        subtitle.setText(when {
+            parsed?.videoId != null && parsed.playlistId != null -> R.string.share_track_and_playlist
+            playlistMode.isChecked -> R.string.playlist_subtitle
+            else -> R.string.download_subtitle
+        })
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -232,7 +281,6 @@ class BaixarMusicas : AppCompatActivity() {
             is PlaylistPreview.Failed -> DownloadStatus(state.message, error = true)
             else -> download
         }
-        subtitle.setText(if (playlistMode.isChecked) R.string.playlist_subtitle else R.string.download_subtitle)
         link.setHint(if (playlistMode.isChecked) R.string.playlist_link_hint else R.string.download_link_hint)
         val enabled = !value.running && !importing
         listOf(link, paste, trackMode, playlistMode, session).forEach {

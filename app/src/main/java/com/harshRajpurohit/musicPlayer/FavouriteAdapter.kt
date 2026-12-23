@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.Snackbar
 import com.harshRajpurohit.musicPlayer.databinding.FavouriteViewBinding
 
@@ -25,6 +27,11 @@ internal class FavouriteAdapter(
         val song = musicList[position]
         val binding = holder.binding
         binding.songNameFV.text = song.title
+        if (playNext) binding.songNameFV.setTextColor(
+            if (position == PlayerActivity.songPosition && song.id == PlayerActivity.nowPlayingId)
+                MaterialColors.getColor(binding.root, R.attr.themeColor)
+            else ContextCompat.getColor(context, R.color.ink)
+        )
         binding.songArtistFV.text = song.displayArtist
         binding.songImgFV.loadCover(song)
         binding.root.setOnClickListener {
@@ -32,7 +39,12 @@ internal class FavouriteAdapter(
             if (index == RecyclerView.NO_POSITION) return@setOnClickListener
             context.startActivity(Intent(context, PlayerActivity::class.java).apply {
                 putExtra("index", index)
-                putExtra("class", if (playNext) "PlayNext" else "FavouriteAdapter")
+                val source = when {
+                    !playNext -> "FavouriteAdapter"
+                    index == PlayerActivity.songPosition && song.id == PlayerActivity.nowPlayingId -> "NowPlaying"
+                    else -> "PlayNext"
+                }
+                putExtra("class", source)
             })
         }
         binding.moreFV.setOnClickListener {
@@ -52,6 +64,7 @@ internal class FavouriteAdapter(
         if (index < PlayerActivity.songPosition) PlayerActivity.songPosition--
         musicList.removeAt(index)
         PlayerActivity.musicListPA = ArrayList(musicList)
+        MusicService.queueChanged()
         notifyItemRemoved(index)
     }
 

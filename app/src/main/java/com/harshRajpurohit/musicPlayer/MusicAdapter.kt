@@ -151,6 +151,8 @@ internal fun showTrackOptions(
         }
         PlayNext.playNextList.add(song)
         PlayerActivity.musicListPA = ArrayList(PlayNext.playNextList)
+        PlayerActivity.shuffled = false
+        MusicService.queueChanged()
         Snackbar.make(anchor, "Música adicionada à fila", Snackbar.LENGTH_SHORT).show()
     }
     actions.infoBtn.setOnClickListener {

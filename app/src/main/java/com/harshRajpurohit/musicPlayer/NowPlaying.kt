@@ -19,11 +19,16 @@ class NowPlaying : Fragment(R.layout.fragment_now_playing) {
         val binding = FragmentNowPlayingBinding.bind(view)
         binding.root.isVisible = false
         binding.songNameNP.isSelected = true
+        // The launcher passes its fresh library to restore(). Other entry points
+        // (e.g. sharing into Downloads) may start in a process without MainActivity.
+        if (activity !is MainActivity) viewLifecycleOwner.lifecycleScope.launch {
+            MusicService.restore(requireContext().applicationContext)
+        }
         binding.playPauseBtnNP.setOnClickListener {
-            PlayerActivity.musicService?.handlePlayPause()
+            MusicService.toggle(requireContext())
         }
         binding.nextBtnNP.setOnClickListener {
-            PlayerActivity.musicService?.prevNextSong(increment = true)
+            MusicService.skip(increment = true)
         }
         binding.root.setOnClickListener {
             if (MusicService.playback.value == null) return@setOnClickListener
@@ -55,9 +60,9 @@ class NowPlaying : Fragment(R.layout.fragment_now_playing) {
                 viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     do {
                         val player = PlayerActivity.musicService?.mediaPlayer
-                        val duration = player?.duration ?: 0
-                        binding.progressNP.progress = if (player != null && duration > 0) {
-                            (player.currentPosition.toLong() * binding.progressNP.max / duration).toInt()
+                        val duration = player?.duration?.toLong() ?: state.track.duration
+                        binding.progressNP.progress = if (duration > 0) {
+                            (MusicService.positionMs().toLong() * binding.progressNP.max / duration).toInt()
                         } else 0
                         if (!state.isPlaying) break
                         delay(500L)

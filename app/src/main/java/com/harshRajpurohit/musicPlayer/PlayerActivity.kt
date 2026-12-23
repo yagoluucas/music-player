@@ -30,11 +30,13 @@ class PlayerActivity : AppCompatActivity() {
         var isPlaying = false
         var musicService: MusicService? = null
         var repeat = false
+        var shuffled = false
         var nowPlayingId = ""
         var loudnessEnhancer: LoudnessEnhancer? = null
     }
 
     private lateinit var binding: ActivityPlayerBinding
+    private val lyrics by lazy { LyricsPanel(this, binding) }
     private var displayedTrack: Music? = null
     private var dragging = false
     private val accent by lazy { MaterialColors.getColor(binding.root, R.attr.themeColor) }
@@ -45,11 +47,15 @@ class PlayerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        lyrics.bind()
         setupControls()
 
         // Restoring the screen must not restart a track or undo a headset pause.
         if (savedInstanceState == null) openRequest(intent)
-        else if (MusicService.playback.value == null) finish()
+        else if (MusicService.playback.value == null) lifecycleScope.launch {
+            MusicService.restore(this@PlayerActivity)
+            if (MusicService.playback.value == null) finish()
+        }
 
         MusicService.playback.observe(this) { state ->
             if (state != null) render(state)
@@ -63,6 +69,11 @@ class PlayerActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        if (MusicService.playback.value != null) MusicService.checkpoint()
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -84,48 +95,45 @@ class PlayerActivity : AppCompatActivity() {
             "PlaylistDetailsAdapter", "PlaylistDetailsShuffle" ->
                 PlaylistActivity.musicPlaylist.ref.getOrNull(PlaylistDetails.currentPlaylistPos)
                     ?.playlist.orEmpty().downloadedOnly()
-            "PlayNext" -> PlayNext.playNextList
+            "PlayNext" -> PlayNext.visibleQueue
             else -> emptyList()
         }
         val shuffle = source == "MainActivity" || source == "FavouriteShuffle" || source == "PlaylistDetailsShuffle"
         val index = if (shuffle) 0 else request.getIntExtra("index", 0)
-        playQueue(if (shuffle) tracks.shuffled() else tracks, index, keepQueue = source == "PlayNext")
+        playQueue(if (shuffle) tracks.shuffled() else tracks, index, shuffle, keepQueue = source == "PlayNext")
     }
 
-    private fun playQueue(tracks: List<Music>, index: Int, keepQueue: Boolean) {
+    private fun playQueue(tracks: List<Music>, index: Int, shuffle: Boolean, keepQueue: Boolean) {
         val track = tracks.getOrNull(index)
         if (track == null) {
             message("Nenhuma música disponível.")
             finish()
             return
         }
-        val service = Intent(this, MusicService::class.java)
-        try {
-            ContextCompat.startForegroundService(this, service)
-        } catch (_: SecurityException) {
-            message("Sem permissão para abrir este arquivo.")
-            finish()
-            return
-        } catch (_: IllegalStateException) {
-            message("Abra o app para iniciar a reprodução.")
+        if (!MusicService.start(this)) {
             finish()
             return
         }
         // onStartCommand runs on this same main thread after the request returns.
         musicListPA = ArrayList(tracks)
         songPosition = index
-        if (!keepQueue) PlayNext.playNextList = arrayListOf()
+        if (!keepQueue) {
+            shuffled = shuffle
+            PlayNext.playNextList = arrayListOf()
+        }
+        MusicService.queueChanged(position = 0)
     }
 
     private fun setupControls() = with(binding) {
         songNamePA.isSelected = true
         backBtnPA.setOnClickListener { finish() }
         queueBtnPA.setOnClickListener { startActivity(Intent(this@PlayerActivity, PlayNext::class.java)) }
-        playPauseBtnPA.setOnClickListener { musicService?.handlePlayPause() }
-        previousBtnPA.setOnClickListener { musicService?.prevNextSong(increment = false) }
-        nextBtnPA.setOnClickListener { musicService?.prevNextSong(increment = true) }
+        playPauseBtnPA.setOnClickListener { MusicService.toggle(this@PlayerActivity) }
+        previousBtnPA.setOnClickListener { MusicService.skip(increment = false) }
+        nextBtnPA.setOnClickListener { MusicService.skip(increment = true) }
         repeatBtnPA.setOnClickListener {
             repeat = !repeat
+            MusicService.checkpoint()
             renderRepeat()
         }
         favouriteBtnPA.setOnClickListener {
@@ -145,12 +153,12 @@ class PlayerActivity : AppCompatActivity() {
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
                 tvSeekBarStart.text = formatDuration(progress.toLong())
-                if (!dragging) musicService?.seekTo(progress)
+                if (!dragging) MusicService.seekToPosition(progress)
             }
 
             override fun onStopTrackingTouch(bar: SeekBar) {
                 dragging = false
-                musicService?.seekTo(bar.progress)
+                MusicService.seekToPosition(bar.progress)
             }
         })
     }
@@ -159,6 +167,7 @@ class PlayerActivity : AppCompatActivity() {
         val track = state.track
         if (displayedTrack != track) {
             displayedTrack = track
+            lyrics.onTrackChanged(track)
             songNamePA.text = track.title
             songArtistPA.text = track.displayArtist
             songImgPA.loadCover(track)
@@ -176,7 +185,8 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun updatePosition() {
         if (dragging) return
-        val position = musicService?.mediaPlayer?.currentPosition ?: 0
+        val position = MusicService.positionMs()
+        lyrics.updatePosition(position)
         binding.seekBarPA.progress = position
         binding.tvSeekBarStart.text = formatDuration(position.toLong())
     }
@@ -194,7 +204,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showSleepTimer() {
-        val service = musicService ?: return
+        val service = musicService ?: return message("Dê play para iniciar o temporizador.")
         val deadline = MusicService.playback.value?.sleepDeadline
         val remaining = deadline?.let { ((it - SystemClock.elapsedRealtime() + 59_999) / 60_000).coerceAtLeast(1) }
         val choices = listOf(15, 30, 60)
@@ -237,7 +247,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun openEqualizer() {
-        val audioSession = musicService?.mediaPlayer?.audioSessionId ?: return
+        val audioSession = musicService?.mediaPlayer?.audioSessionId ?: return message("Dê play para abrir o equalizador.")
         val intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
             .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSession)
             .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)

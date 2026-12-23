@@ -44,8 +44,8 @@ android {
         applicationId = "br.com.yagoluucas.muusica"
         minSdk = 24
         targetSdk = 34
-        versionCode = 17
-        versionName = "2.3.1"
+        versionCode = 18
+        versionName = "2.4.0"
         buildConfigField("String", "YTDLP_SHA256", "\"$ytDlpSha256\"")
 
         // For showing build version name

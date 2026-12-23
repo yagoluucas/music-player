@@ -13,21 +13,40 @@ internal data class YouTubeLink(val videoId: String?, val playlistId: String?) {
         val video = videoId?.takeIf(::validVideoId)
         if (!playlist) return video?.let { "https://www.youtube.com/watch?v=$it" }
         val list = playlistId?.takeIf(playlistPattern::matches) ?: return null
-        if (list.startsWith("MPRE")) return "https://music.youtube.com/browse/$list"
         if (isMix) {
             // A radio mix may not have a standalone /playlist page. Keep its seed video.
             val seed = video ?: mixWithSeed.matchEntire(list)?.groupValues?.get(1)
             if (seed != null) return "https://www.youtube.com/watch?v=$seed&list=$list&start_radio=1"
         }
-        return "https://www.youtube.com/playlist?list=$list"
+        return playlistUrl(list)
     }
 
     companion object {
         private val videoPattern = Regex("[A-Za-z0-9_-]{11}")
         private val playlistPattern = Regex("[A-Za-z0-9_-]{2,128}")
         private val mixWithSeed = Regex("RD(?:AMVM|MM)?([A-Za-z0-9_-]{11})")
+        private val tokens = Regex("""\S+""")
 
         fun validVideoId(id: String): Boolean = videoPattern.matches(id)
+
+        private fun playlistUrl(list: String) = if (list.startsWith("MPRE")) {
+            "https://music.youtube.com/browse/$list"
+        } else "https://www.youtube.com/playlist?list=$list"
+
+        /** Keep only a validated URL, never the sender's text, tracking parameters or spans. */
+        fun sharedUrl(text: CharSequence?): String? {
+            if (text == null || text.length > 16_384) return null
+            val link = tokens.findAll(text.toString()).firstNotNullOfOrNull { token ->
+                val word = token.value
+                if (!word.contains("youtu", ignoreCase = true)) return@firstNotNullOfOrNull null
+                parse(word.trimStart('(', '[', '<', '“', '"', '\'')
+                    .trimEnd(')', ']', '>', '”', '"', '\'', '.', ',', ';', '!', '?'))
+            } ?: return null
+            val video = link.url(playlist = false)
+            val list = link.playlistId ?: return video
+            // Do not invent a video for a playlist-only radio link or drop the list from a video.
+            return if (video == null) playlistUrl(list) else "$video&list=$list"
+        }
 
         fun parse(input: String): YouTubeLink? {
             val text = input.trim()

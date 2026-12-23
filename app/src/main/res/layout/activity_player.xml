@@ -24,23 +24,28 @@
             app:srcCompat="@drawable/play_next_icon"/>
     </LinearLayout>
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:layout_margin="28dp">
-        <com.google.android.material.imageview.ShapeableImageView
-            android:id="@+id/songImgPA"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:scaleType="centerCrop"
-            app:shapeAppearanceOverlay="@style/Cover"
-            app:layout_constraintDimensionRatio="1:1"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"/>
-    </androidx.constraintlayout.widget.ConstraintLayout>
+        android:layout_weight="1">
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_margin="28dp">
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/songImgPA"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:scaleType="centerCrop"
+                app:shapeAppearanceOverlay="@style/Cover"
+                app:layout_constraintDimensionRatio="1:1"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"/>
+        </androidx.constraintlayout.widget.ConstraintLayout>
+        <include android:id="@+id/lyricsPanel" layout="@layout/player_lyrics"/>
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -128,6 +133,12 @@
             android:contentDescription="@string/boost" app:tint="@color/ink_muted"
             app:srcCompat="@drawable/booster_icon"/>
         <Space android:layout_width="1dp" android:layout_height="1dp" android:layout_weight="1"/>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/lyricsBtnPA"
+            style="@style/LyricsAction"
+            android:text="@string/lyrics_open"
+            app:icon="@drawable/lyrics_icon"
+            app:iconSize="21dp"/>
         <ImageButton android:id="@+id/shareBtnPA" style="@style/Control"
             android:contentDescription="@string/share_btn" app:tint="@color/ink_muted"
             app:srcCompat="@drawable/share_icon"/>

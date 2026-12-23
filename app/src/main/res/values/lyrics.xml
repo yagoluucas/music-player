@@ -1,0 +1,36 @@
+<resources>
+    <string name="lyrics_open">Letra</string>
+    <string name="lyrics_close">Capa</string>
+    <string name="lyrics_loading">Buscando letra…</string>
+    <string name="lyrics_source">LRCLIB</string>
+    <string name="lyrics_plain">LRCLIB · Sem sincronização</string>
+    <string name="lyrics_missing">Não encontramos uma letra para esta versão.</string>
+    <string name="lyrics_instrumental">Faixa instrumental</string>
+    <string name="lyrics_unavailable">Não foi possível buscar a letra. Confira sua conexão.</string>
+    <string name="lyrics_retry">Tentar de novo</string>
+    <string name="lyrics_follow">Acompanhar</string>
+    <string name="lyrics_adjust">Ajustar tempo</string>
+    <string name="lyrics_earlier">Adiantar a letra em meio segundo</string>
+    <string name="lyrics_later">Atrasar a letra em meio segundo</string>
+    <string name="lyrics_before">%1$.1f s antes</string>
+    <string name="lyrics_after">%1$.1f s depois</string>
+    <string name="lyrics_zero">Sem ajuste</string>
+    <string name="lyrics_reset">Zerar</string>
+    <string name="lyrics_done">Concluir ajuste</string>
+    <style name="LyricsAction" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:textColor">@color/ink_muted</item>
+        <item name="iconTint">@color/ink_muted</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="cornerRadius">24dp</item>
+    </style>
+    <style name="LyricsStep" parent="LyricsAction">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:textSize">24sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+</resources>
