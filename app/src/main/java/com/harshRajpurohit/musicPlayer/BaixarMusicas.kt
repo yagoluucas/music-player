@@ -7,33 +7,40 @@ import android.os.Build
 import android.os.Bundle
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
-import androidx.core.widget.doAfterTextChanged
+import androidx.core.widget.doOnTextChanged
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.harshRajpurohit.musicPlayer.databinding.ActivityBaixarMusicasBinding
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class BaixarMusicas : AppCompatActivity() {
     private lateinit var binding: ActivityBaixarMusicasBinding
-    private var pendingUrl: String? = null
+    private val playlist by lazy { ViewModelProvider(this)[PlaylistPreviewModel::class.java] }
+    private val backFromPreview = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = playlist.close()
+    }
     private var importing = false
     private val requestPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        val url = pendingUrl
-        pendingUrl = null
+        val ids = playlist.pendingIds ?: return@registerForActivityResult
+        playlist.pendingIds = null
         // Android 13+ allows foreground downloads even without notification permission.
         if (granted || Build.VERSION.SDK_INT >= 33) {
-            if (url != null) DownloadService.start(this, url)
+            submit(ids)
         } else {
+            playlist.close()
             showError(R.string.download_storage_denied)
         }
     }
@@ -58,15 +65,35 @@ class BaixarMusicas : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityBaixarMusicasBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        pendingUrl = savedInstanceState?.getString("pendingUrl")
+        onBackPressedDispatcher.addCallback(this, backFromPreview)
         with(binding) {
-            link.doAfterTextChanged { text ->
+            preview.back.setOnClickListener { playlist.close() }
+            preview.tracks.itemAnimator = null
+            preview.toggleAll.setOnClickListener {
+                val adapter = preview.tracks.adapter as? PlaylistPreviewAdapter ?: return@setOnClickListener
+                adapter.selection.toggleAll()
+                adapter.notifyItemRangeChanged(0, adapter.itemCount)
+                showCount(adapter.selection)
+            }
+            preview.confirm.setOnClickListener {
+                val ready = playlist.state.value as? PlaylistPreview.Ready ?: return@setOnClickListener
+                requestDownload(ready.selection.downloadIds())
+            }
+            link.doOnTextChanged { text, _, _, added ->
                 linkError.isVisible = false
                 paste.setText(if (text.isNullOrEmpty()) R.string.download_paste else R.string.download_clear)
-                val parsed = YouTubeLink.parse(text.toString()) ?: return@doAfterTextChanged
+                // A view restored after rotation must not replace the user's current selection.
+                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@doOnTextChanged
+                playlist.close()
+                DownloadService.clearResult()
+                val parsed = YouTubeLink.parse(text.toString()) ?: return@doOnTextChanged
                 when {
                     parsed.videoId == null -> playlistMode.isChecked = true
                     parsed.playlistId == null -> trackMode.isChecked = true
+                }
+                // A paste can come from our button or the keyboard. Never start audio on paste.
+                if (added > 1 && playlistMode.isChecked && parsed.playlistId != null) {
+                    startDownload()
                 }
             }
             paste.setOnClickListener {
@@ -81,17 +108,28 @@ class BaixarMusicas : AppCompatActivity() {
             }
             modes.setOnCheckedChangeListener { _, _ ->
                 linkError.isVisible = false
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    playlist.close()
+                    DownloadService.clearResult()
+                }
                 render(DownloadService.state.value)
+            }
+            playlistMode.setOnClickListener {
+                if (YouTubeLink.parse(link.text.toString())?.playlistId != null) startDownload()
             }
             link.setOnEditorActionListener { _, action, _ ->
                 if (action == EditorInfo.IME_ACTION_DONE) {
                     hideKeyboard()
+                    if (playlistMode.isChecked) startDownload()
                     true
                 } else false
             }
             start.setOnClickListener {
-                if (DownloadService.state.value.running) DownloadService.cancel(this@BaixarMusicas)
-                else startDownload()
+                when {
+                    DownloadService.state.value.running -> DownloadService.cancel(this@BaixarMusicas)
+                    playlist.state.value is PlaylistPreview.Loading -> playlist.close()
+                    else -> startDownload()
+                }
             }
             optionsToggle.setOnClickListener { showOptions(!options.isVisible) }
             showOptions(savedInstanceState?.getBoolean("options") == true)
@@ -109,26 +147,34 @@ class BaixarMusicas : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 renderSession()
-                DownloadService.state.collect(::render)
+                combine(DownloadService.state, playlist.state) { download, preview -> download to preview }
+                    .collect { (download, preview) -> render(download, preview) }
             }
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString("pendingUrl", pendingUrl)
         outState.putBoolean("options", binding.options.isVisible)
         super.onSaveInstanceState(outState)
     }
 
     private fun startDownload() {
+        if (importing || DownloadService.state.value.running || playlist.state.value is PlaylistPreview.Loading) return
         val link = YouTubeLink.parse(binding.link.text.toString())
             ?: return showError(R.string.download_missing_link)
-        val playlist = binding.playlistMode.isChecked
-        val url = link.url(playlist) ?: return showError(
-            if (playlist) R.string.download_missing_list else R.string.download_missing_track
-        )
         binding.linkError.isVisible = false
         hideKeyboard()
+        if (binding.playlistMode.isChecked) {
+            if (link.playlistId == null) return showError(R.string.download_missing_list)
+            DownloadService.clearResult()
+            playlist.open(link)
+        } else {
+            requestDownload(listOf(link.videoId ?: return showError(R.string.download_missing_track)))
+        }
+    }
+
+    private fun requestDownload(ids: List<String>) {
+        if (ids.isEmpty() || playlist.pendingIds != null || DownloadService.state.value.running) return
         val prefs = getSharedPreferences("downloads", MODE_PRIVATE)
         val permission = when {
             Build.VERSION.SDK_INT <= Build.VERSION_CODES.P -> Manifest.permission.WRITE_EXTERNAL_STORAGE
@@ -137,17 +183,57 @@ class BaixarMusicas : AppCompatActivity() {
             else -> null
         }
         if (permission != null && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
-            pendingUrl = url
+            playlist.pendingIds = ids
             if (permission == Manifest.permission.POST_NOTIFICATIONS) {
                 prefs.edit().putBoolean("askedNotifications", true).apply()
             }
             requestPermission.launch(permission)
         } else {
-            DownloadService.start(this, url)
+            submit(ids)
         }
     }
 
-    private fun render(value: DownloadStatus) = with(binding) {
+    private fun submit(ids: List<String>) {
+        playlist.close()
+        DownloadService.start(this, ids)
+    }
+
+    private fun showCount(selection: PlaylistSelection) = with(binding.preview) {
+        count.text = getString(R.string.playlist_selected_count, selection.count, selection.tracks.size)
+        toggleAll.setText(if (selection.allSelected) R.string.playlist_clear_all else R.string.playlist_choose_all)
+        toggleAll.isVisible = selection.availableCount > 0
+        confirm.isEnabled = selection.count > 0
+        confirm.alpha = if (confirm.isEnabled) 1f else 0.45f
+    }
+
+    private fun render(download: DownloadStatus, state: PlaylistPreview = playlist.state.value) = with(binding) {
+        backFromPreview.isEnabled = state is PlaylistPreview.Ready || state is PlaylistPreview.Loading
+        downloadForm.isVisible = state !is PlaylistPreview.Ready
+        preview.root.isVisible = state is PlaylistPreview.Ready
+        if (state is PlaylistPreview.Ready) {
+            if ((preview.tracks.adapter as? PlaylistPreviewAdapter)?.selection !== state.selection) {
+                preview.tracks.adapter = PlaylistPreviewAdapter(state.selection) { showCount(state.selection) }
+                val unavailable = state.selection.tracks.size - state.selection.availableCount
+                val notes = listOfNotNull(
+                    if (state.mix) getString(R.string.playlist_mix_note, MIX_PREVIEW_LIMIT) else null,
+                    if (unavailable > 0) resources.getQuantityString(
+                        R.plurals.playlist_unavailable_count, unavailable, unavailable
+                    ) else null
+                )
+                preview.note.text = notes.joinToString(" · ")
+                preview.note.isVisible = notes.isNotEmpty()
+                showCount(state.selection)
+            }
+            return@with
+        }
+        if (preview.tracks.adapter != null) preview.tracks.adapter = null
+        val value = when (state) {
+            PlaylistPreview.Loading -> DownloadStatus(getString(R.string.playlist_loading), running = true)
+            is PlaylistPreview.Failed -> DownloadStatus(state.message, error = true)
+            else -> download
+        }
+        subtitle.setText(if (playlistMode.isChecked) R.string.playlist_subtitle else R.string.download_subtitle)
+        link.setHint(if (playlistMode.isChecked) R.string.playlist_link_hint else R.string.download_link_hint)
         val enabled = !value.running && !importing
         listOf(link, paste, trackMode, playlistMode, session).forEach {
             it.isEnabled = enabled
@@ -159,7 +245,11 @@ class BaixarMusicas : AppCompatActivity() {
             playlistMode.isChecked -> R.string.download_start_playlist
             else -> R.string.download_start
         })
-        start.setIconResource(if (value.running) 0 else R.drawable.download_arrow)
+        start.setIconResource(when {
+            value.running -> 0
+            playlistMode.isChecked -> R.drawable.playlist_icon
+            else -> R.drawable.download_arrow
+        })
         statusPanel.isVisible = value.message.isNotBlank()
         status.text = value.message + (value.progress?.let { "  •  $it%" } ?: "")
         status.setTextColor(if (value.error) linkError.currentTextColor else getColor(R.color.ink))

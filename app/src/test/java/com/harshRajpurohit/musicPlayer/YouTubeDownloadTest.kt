@@ -45,9 +45,10 @@ class YouTubeDownloadTest {
         ).forEach { assertNull(it, YouTubeLink.parse(it)) }
     }
 
-    @Test fun deduplicatesPlaylistInOrderAndDiscardsInvalidLines() {
-        val output = "0123456789_\nNA\r\n0123456789_\n\nhttps://example.org\n-9876543210\n"
-        assertEquals(listOf("0123456789_", "-9876543210"), YouTubeLink.playlistTracks(output))
+    @Test fun validatesAndDeduplicatesOnlySelectedIds() {
+        val selection = listOf("0123456789_", "NA", "0123456789_", "", "https://example.org",
+            "--version", "0123456789_&list=PL123", "-9876543210")
+        assertEquals(listOf("0123456789_", "-9876543210"), selectedVideoIds(selection))
     }
 
     @Test fun keepsOnlyYoutubeCookies() {

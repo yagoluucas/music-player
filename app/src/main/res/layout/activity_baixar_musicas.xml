@@ -8,6 +8,7 @@
     android:background="@color/surface_base">
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/downloadForm"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -32,6 +33,7 @@
                 android:text="@string/download_heading" />
 
             <TextView
+                android:id="@+id/subtitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="5dp"
@@ -267,6 +269,13 @@
             </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <include android:id="@+id/preview"
+        layout="@layout/download_playlist_preview"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
 
     <include layout="@layout/playback_dock" />
 </LinearLayout>

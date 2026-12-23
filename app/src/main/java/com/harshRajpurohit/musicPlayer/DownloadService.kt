@@ -61,8 +61,8 @@ class DownloadService : Service() {
             return START_NOT_STICKY
         }
         if (job != null) return START_NOT_STICKY
-        val target = intent?.getStringExtra(URL)?.let(YouTubeLink::parse)
-        if (target == null) {
+        val ids = intent?.getStringArrayListExtra(VIDEO_IDS)
+        if (ids.isNullOrEmpty()) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -74,7 +74,7 @@ class DownloadService : Service() {
                 withContext(Dispatchers.IO) {
                     YouTubeDownload(applicationContext) {
                         if (isActive) mutableState.value = it
-                    }.execute(target)
+                    }.execute(ids)
                 }
             } catch (_: CancellationException) {
                 DownloadStatus(if (timedOut) "Tempo de download esgotado." else "Operação cancelada.")
@@ -131,20 +131,26 @@ class DownloadService : Service() {
     companion object {
         private const val CHANNEL = "audio_downloads"
         private const val NOTIFICATION_ID = 503
-        private const val URL = "url"
+        private const val VIDEO_IDS = "video_ids"
         private const val CANCEL = "cancel"
 
         private val mutableState = MutableStateFlow(DownloadStatus())
         internal val state = mutableState.asStateFlow()
 
-        internal fun start(context: Context, url: String) {
-            if (state.value.running) return
-            val intent = Intent(context, DownloadService::class.java).putExtra(URL, url)
+        internal fun start(context: Context, ids: List<String>) {
+            if (state.value.running || ids.isEmpty()) return
+            // Freeze the selection. The service must never fetch the playlist again.
+            val intent = Intent(context, DownloadService::class.java)
+                .putStringArrayListExtra(VIDEO_IDS, ArrayList(ids))
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (_: IllegalStateException) {
                 mutableState.value = DownloadStatus("Abra o app e tente de novo.", error = true)
             }
+        }
+
+        internal fun clearResult() {
+            if (!state.value.running) mutableState.value = DownloadStatus()
         }
 
         internal fun cancel(context: Context) {

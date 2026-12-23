@@ -8,9 +8,9 @@ Abra a [versão mais recente](https://github.com/yagoluucas/music-player/release
 
 A partir da versão 2.2.0, o Muusica consulta as [releases públicas do projeto](https://github.com/yagoluucas/music-player/releases) ao abrir. Para conferir a qualquer momento, toque em **Configurações → Verificar atualizações**. Se houver uma versão mais nova, toque em **Baixar APK**, abra o arquivo e confirme a atualização no Android. Mantenha a instalação atual para preservar a biblioteca e as playlists.
 
-1. Em `app/build.gradle.kts`, aumente o `versionCode` e o `versionName`. A versão 2.2.2 usa o código 15.
+1. Em `app/build.gradle.kts`, aumente o `versionCode` e o `versionName`. A versão 2.3.0 usa o código 16.
 2. Na raiz deste projeto, execute `.\gerar-apk.ps1` no PowerShell com o usuário do Windows que possui a chave original. O script compila, executa os testes, assina, confere o certificado e salva o arquivo em `dist`.
-3. No GitHub, [crie uma release](https://github.com/yagoluucas/music-player/releases/new) com a tag correspondente, por exemplo `v2.2.2`, e anexe o arquivo assinado `Muusica-2.2.2.apk` sem mudar o nome. Publique como versão estável mais recente. Um commit, um rascunho ou uma prévia não acionam o aviso.
+3. No GitHub, [crie uma release](https://github.com/yagoluucas/music-player/releases/new) com a tag correspondente, por exemplo `v2.3.0`, e anexe o arquivo assinado `Muusica-2.3.0.apk` sem mudar o nome. Publique como versão estável mais recente. Um commit, um rascunho ou uma prévia não acionam o aviso.
 4. Confira no celular usando a opção em Configurações. A checagem automática ao abrir tem intervalo de seis horas. Com notificações permitidas, o Android também pode checar em segundo plano a cada doze horas, conforme a conexão e a bateria. Após reiniciar o celular, abra o Muusica para agendar as verificações novamente.
 
 O identificador `br.com.yagoluucas.muusica` e a assinatura precisam permanecer os mesmos. Guarde a chave privada e a senha em um backup protegido. A senha local usa a proteção da conta do Windows. Não publique chaves, senhas ou arquivos de cookies.
@@ -18,6 +18,10 @@ O identificador `br.com.yagoluucas.muusica` e a assinatura precisam permanecer o
 Com o GitHub CLI autenticado, use `.\gerar-apk.ps1 -Publicar` no Windows para compilar, testar, assinar e publicar em um comando. Execute no commit já enviado ao GitHub e com o repositório limpo.
 
 ## Biblioteca e downloads
+
+Em **Downloads → Playlist**, cole um link de playlist do YouTube ou YouTube Music. Toque em **Ver músicas** se a prévia ainda não tiver aberto. A lista mostra as capas, os títulos e as durações que o YouTube disponibiliza. Todas as faixas disponíveis começam marcadas. Toque na faixa para mudar a seleção ou em **Desmarcar todas** para começar do zero. Toque em **Baixar músicas selecionadas** para confirmar. Você pode navegar pelas outras abas enquanto o download continua.
+
+O Muusica baixa cada vídeo selecionado uma vez e pula os downloads já identificados na pasta atual. Uma playlist privada exige uma sessão com acesso a ela. Mixes de rádio do YouTube mudam continuamente, por isso a prévia mostra até 50 sugestões. Em **Música**, o download continua individual mesmo quando o link do vídeo inclui uma playlist.
 
 Para apagar uma faixa do celular, mantenha a música pressionada ou toque nos três pontos e escolha **Excluir música**. Para uma música recuperada, o Android pode pedir permissão para alterar a pasta antiga. Selecione **Downloads → MinhasMusicas → Usar esta pasta**. Confira o nome do arquivo e confirme em **Excluir**. A faixa também sai dos favoritos, das playlists, do histórico e da fila. Para manter o arquivo e mudar apenas a sequência de reprodução, use **Remover da fila**.
 

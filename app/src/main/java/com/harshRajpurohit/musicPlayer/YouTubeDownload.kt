@@ -8,6 +8,9 @@ import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 
@@ -18,53 +21,92 @@ internal data class DownloadStatus(
     val error: Boolean = false
 )
 
-/** Runs on the service's IO dispatcher. No Activity or View is kept alive by the job. */
+/** Preview and download share yt-dlp's writable session file. Call from an IO dispatcher. */
 internal class YouTubeDownload(
     private val context: Context,
-    private val report: (DownloadStatus) -> Unit
+    private val report: (DownloadStatus) -> Unit = {}
 ) {
+    private companion object {
+        val lock = Mutex()
+    }
+
     private val storage = DownloadStorage(context)
 
     private fun status(message: String, progress: Int? = null) =
         report(DownloadStatus(message, running = true, progress = progress))
 
-    suspend fun execute(link: YouTubeLink): DownloadStatus {
+    private suspend fun initialize(): Boolean {
         // The wrapper reuses any existing executable, including one left by the old updater.
         val target = context.noBackupFilesDir.resolve(YoutubeDL.baseName)
             .resolve(YoutubeDL.ytdlpDirName).resolve(YoutubeDL.ytdlpBin)
         val verified = prepareDownloader(target, BuildConfig.YTDLP_SHA256) {
             context.resources.openRawResource(R.raw.ytdlp)
         }
-        if (!verified) {
-            return DownloadStatus(context.getString(R.string.download_integrity_error), error = true)
-        }
+        if (!verified) return false
         currentCoroutineContext().ensureActive()
         YoutubeDL.init(context)
-        FFmpeg.init(context)
-        val ids = if (link.videoId != null) {
-            listOf(link.videoId)
-        } else {
-            status("Lendo a playlist…")
-            val request = request(requireNotNull(link.url(true)))
+        return true
+    }
+
+    suspend fun preview(link: YouTubeLink): List<PlaylistTrack> = lock.withLock {
+        val url = link.url(playlist = true)
+            ?: throw PlaylistPreviewException("Cole o link de uma playlist do YouTube.")
+        try {
+            if (!initialize()) throw PlaylistPreviewException(context.getString(R.string.download_integrity_error))
+            val request = request(url)
                 .addOption("--yes-playlist")
                 .addOption("--flat-playlist")
-                .addOption("--print", "%(id)s")
-            YouTubeLink.playlistTracks(runInterruptible { YoutubeDL.execute(request).out })
-        }
-        if (ids.isEmpty()) return DownloadStatus("Nenhuma música disponível na playlist.", error = true)
+                .addOption("--simulate")
+                .addOption("--skip-download")
+                .addOption("--ignore-errors")
+                .addOption("--print", PLAYLIST_FIELDS)
+            if (link.isMix) request.addOption("--playlist-end", MIX_PREVIEW_LIMIT)
 
+            // The Android wrapper throws on non-zero exit even with usable --print output.
+            // The callback receives each complete entry before the final exit code.
+            val tracks = mutableListOf<PlaylistTrack>()
+            val warning = try {
+                withTimeoutOrNull(90_000L) {
+                    runInterruptible {
+                        YoutubeDL.execute(request, null, false) { _, _, line ->
+                            playlistTrack(line)?.let(tracks::add)
+                        }.err
+                    }
+                } ?: throw PlaylistPreviewException("O YouTube demorou para responder. Tente novamente.")
+            } catch (failure: YoutubeDLException) {
+                currentCoroutineContext().ensureActive()
+                failure.message
+            }
+            if (tracks.isEmpty()) throw PlaylistPreviewException(playlistError(warning, link.isMix))
+            tracks
+        } catch (failure: PlaylistPreviewException) {
+            throw failure
+        } catch (failure: Exception) {
+            currentCoroutineContext().ensureActive()
+            throw PlaylistPreviewException(playlistError(failure.message, link.isMix))
+        }
+    }
+
+    suspend fun execute(ids: List<String>): DownloadStatus = lock.withLock {
+        val selected = selectedVideoIds(ids)
+        if (selected.isEmpty()) return@withLock DownloadStatus("Selecione uma música disponível.", error = true)
+        if (!initialize()) {
+            return@withLock DownloadStatus(context.getString(R.string.download_integrity_error), error = true)
+        }
+
+        FFmpeg.init(context)
         val existing = storage.existingIds()
         var saved = 0
         var skipped = 0
         var lastError: String? = null
-        for ((index, id) in ids.withIndex()) {
+        for ((index, id) in selected.withIndex()) {
             currentCoroutineContext().ensureActive()
             if (id in existing) {
                 skipped++
                 continue
             }
-            val label = if (link.playlistId != null) "Música " + (index + 1) + " de " + ids.size
-                        else "Baixando música"
+            val label = if (selected.size > 1) "Música ${index + 1} de ${selected.size}"
+                else "Baixando música"
             status(label)
             try {
                 try {
@@ -83,7 +125,7 @@ internal class YouTubeDownload(
                 if (failure.message.orEmpty().contains("HTTP Error 429")) break
             }
         }
-        return downloadSummary(ids.size, saved, skipped, lastError)
+        downloadSummary(selected.size, saved, skipped, lastError)
     }
 
     private fun request(url: String) = YoutubeDLRequest(url).apply {
