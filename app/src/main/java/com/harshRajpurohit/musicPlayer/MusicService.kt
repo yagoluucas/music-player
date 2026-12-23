@@ -137,12 +137,12 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
             val service = PlayerActivity.musicService
             if (service != null) return service.prevNextSong(increment)
             if (current.value == null || starting) return
-            val next = nextIndex(increment)
-            if (next != null) PlayerActivity.songPosition = next
-            finished = next == null && increment
-            val track = PlayerActivity.musicListPA.getOrNull(PlayerActivity.songPosition) ?: return
+            val step = pausedStep(PlayerActivity.songPosition, nextIndex(increment), increment)
+            PlayerActivity.songPosition = step.index
+            finished = step.finished
+            val track = PlayerActivity.musicListPA.getOrNull(step.index) ?: return
             showPaused(track, 0)
-            checkpoint()
+            checkpoint(newOccurrence = step.newOccurrence)
         }
 
         internal fun positionMs(): Int = if (starting) pendingPosition
@@ -163,21 +163,20 @@ class MusicService : Service(), AudioManager.OnAudioFocusChangeListener {
             checkpoint(position)
         }
 
-        internal fun checkpoint(position: Int = positionMs()) {
+        internal fun checkpoint(position: Int = positionMs(), newOccurrence: Boolean = false) {
             val index = PlayerActivity.songPosition
             val track = PlayerActivity.musicListPA.getOrNull(index) ?: return
-            store?.savePosition(track.id, index, position, PlayerActivity.repeatMode, PlayerActivity.cycle, finished)
+            store?.savePosition(track.id, index, position, PlayerActivity.repeatMode, PlayerActivity.cycle,
+                finished, newOccurrence)
         }
 
-        internal fun onTrackDeleted(id: String) {
+        internal fun onTrackDeleted(id: String, queue: RemainingQueue) {
             val state = current.value ?: return
             val service = PlayerActivity.musicService
             if (state.track.id == id) {
-                val tracks = PlayerActivity.musicListPA
-                val previous = PlayerActivity.songPosition
                 val heard = PlayerActivity.cycle?.let { store?.heard(it) }
-                val next = if (heard == null) previous else firstUnheard(tracks, previous, heard)
-                val track = next?.let { tracks.getOrNull(it) }
+                val next = queue.nextIndex(PlayerActivity.repeatMode, heard)
+                val track = next?.let { queue.tracks.getOrNull(it) }
                 if (track == null) {
                     if (service != null) service.stopPlayback()
                     else {

@@ -93,7 +93,8 @@ internal class PlaybackStore(context: Context) {
     }
 
     fun savePosition(
-        id: String, index: Int, positionMs: Int, repeat: RepeatMode, cycle: String?, finished: Boolean
+        id: String, index: Int, positionMs: Int, repeat: RepeatMode, cycle: String?, finished: Boolean,
+        newOccurrence: Boolean = false
     ) {
         progress.edit()
             .putString("id", id)
@@ -103,6 +104,8 @@ internal class PlaybackStore(context: Context) {
             .putBoolean("stopAtEnd", repeat == RepeatMode.STOP)
             .putString("cycle", cycle)
             .putBoolean("finished", finished)
+            // Commit the cursor and counter reset together, even if the process exits before Play.
+            .also { if (newOccurrence) it.remove("counterId").remove("counterMs") }
             .apply()
     }
 

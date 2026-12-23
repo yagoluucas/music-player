@@ -52,6 +52,19 @@ class ShuffleTest {
         assertNull(queueStep(tracks, 0, false, stop, null))
     }
 
+    @Test fun pausedSkipStartsANewOccurrenceEvenForTheSameRecording() {
+        val queue = listOf(a, a, b)
+        assertEquals(PausedStep(1, false, true), pausedStep(0, queueStep(queue, 0, true, stop, null), true))
+        assertEquals(PausedStep(0, false, true), pausedStep(1, queueStep(queue, 1, false, stop, null), false))
+        val wrap = queueStep(listOf(a), 0, true, RepeatMode.QUEUE, null)
+        assertTrue(pausedStep(0, wrap, true).newOccurrence)
+    }
+
+    @Test fun pausedTransportAtBoundaryDoesNotInventANewPlay() {
+        assertEquals(PausedStep(0, false, false), pausedStep(0, null, false))
+        assertEquals(PausedStep(2, true, false), pausedStep(2, null, true))
+    }
+
     @Test fun cyclesAreIndependentBetweenCollections() {
         val keys = listOf(cycleScope("MainActivity", null), cycleScope("FavouriteShuffle", null),
             cycleScope("PlaylistDetailsShuffle", "Treino"), cycleScope("PlaylistDetailsShuffle", "Sono"))

@@ -31,6 +31,15 @@ class TrackDeletionTest {
         assertEquals(0, empty.position)
     }
 
+    @Test fun deletingTheLastTrackOnlyLoopsWhenAllowed() {
+        val queue = queueAfterDeletion(listOf(a, b, c, c), 2, c.id)
+        assertEquals(null, queue.nextIndex(RepeatMode.STOP, null))
+        assertEquals(0, queue.nextIndex(RepeatMode.QUEUE, null))
+        assertEquals(1, queue.nextIndex(RepeatMode.STOP, setOf(a.id)))
+        assertEquals(null, queue.nextIndex(RepeatMode.STOP, setOf(a.id, b.id)))
+        assertEquals(1, queueAfterDeletion(listOf(a, b, c), 1, b.id).nextIndex(RepeatMode.STOP, null))
+    }
+
     @Test fun deletingAnUnqueuedTrackLeavesPositionAndOrderAlone() {
         val queue = queueAfterDeletion(listOf(c, a), 1, b.id)
         assertEquals(listOf(c, a), queue.tracks)

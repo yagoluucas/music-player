@@ -64,6 +64,13 @@ internal fun queueStep(
     return if (mode == RepeatMode.STOP) null else (target + tracks.size) % tracks.size
 }
 
+internal data class PausedStep(val index: Int, val finished: Boolean, val newOccurrence: Boolean)
+
+// A successful skip starts a fresh play even when two slots have the same ID,
+// or when a one-song queue wraps back to its only slot.
+internal fun pausedStep(current: Int, next: Int?, forward: Boolean) =
+    PausedStep(next ?: current, finished = next == null && forward, newOccurrence = next != null)
+
 // A deleted song may strand the cursor at a previously played item. Only an
 // explicit choice may replay it while this collection is in no-repeat mode.
 internal fun firstUnheard(tracks: List<Music>, from: Int, heard: Set<String>): Int? =

@@ -203,7 +203,7 @@ private fun Context.forgetDeletedTrack(id: String) {
     val queue = queueAfterDeletion(PlayerActivity.musicListPA, PlayerActivity.songPosition, id)
     PlayerActivity.musicListPA = queue.tracks
     PlayerActivity.songPosition = queue.position
-    MusicService.onTrackDeleted(id)
+    MusicService.onTrackDeleted(id, queue)
     ListeningHistory.forget(applicationContext, id)
 }
 
@@ -212,7 +212,13 @@ internal fun removeSavedTrack(id: String, favourites: MutableList<Music>, playli
     for (playlist in playlists) playlist.playlist.removeAll { it.id == id }
 }
 
-internal data class RemainingQueue(val tracks: ArrayList<Music>, val position: Int)
+internal data class RemainingQueue(val tracks: ArrayList<Music>, val position: Int, val wrapped: Boolean) {
+    fun nextIndex(mode: RepeatMode, heard: Set<String>?): Int? = when {
+        heard != null -> firstUnheard(tracks, position, heard)
+        tracks.isEmpty() || (wrapped && mode == RepeatMode.STOP) -> null
+        else -> position
+    }
+}
 
 internal fun queueAfterDeletion(tracks: List<Music>, position: Int, id: String): RemainingQueue {
     val remaining = arrayListOf<Music>()
@@ -223,7 +229,7 @@ internal fun queueAfterDeletion(tracks: List<Music>, position: Int, id: String):
             remaining.add(track)
         }
     }
-    // Keep the same occurrence of the current track. If deleted, choose the next
-    // surviving track, wrapping like the player's Next button.
-    return RemainingQueue(remaining, if (next in remaining.indices) next else 0)
+    // Keep a valid cursor and let the repeat mode decide whether to wrap.
+    val wrapped = next !in remaining.indices
+    return RemainingQueue(remaining, if (wrapped) 0 else next, wrapped)
 }
