@@ -8,12 +8,16 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.harshRajpurohit.musicPlayer.databinding.ActivityListeningBinding
 import com.harshRajpurohit.musicPlayer.databinding.MusicViewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
@@ -57,7 +61,7 @@ private fun AppCompatActivity.showMixes() {
                         else -> summary.favouriteMix(favourites)
                     }.take(30)
                 }
-                if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@launch
+                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
                 if (tracks.isEmpty()) notice(R.string.listening_empty) else playSelection(tracks)
             }
         }.setNegativeButton(R.string.cancel, null).show()
@@ -69,6 +73,8 @@ class ListeningActivity : AppCompatActivity() {
     private lateinit var binding: ActivityListeningBinding
     private val prefs by lazy { getSharedPreferences("HISTORY", MODE_PRIVATE) }
     private var query: Job? = null
+    private var lastRanking = emptyList<RankedSong>()
+    private var lastArtists = emptyList<Pair<String, Long>>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(MainActivity.currentTheme[MainActivity.themeIndex])
@@ -86,6 +92,13 @@ class ListeningActivity : AppCompatActivity() {
             if (intent.getBooleanExtra("mixes", false)) {
                 intent.removeExtra("mixes")
                 showMixes()
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                ListeningHistory.revision.drop(1).collect {
+                    if (statsEnabled) render(refresh = true)
+                }
             }
         }
         binding.manage.setOnClickListener { manage() }
@@ -120,26 +133,35 @@ class ListeningActivity : AppCompatActivity() {
             .setMessage(R.string.listening_confirm)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.listening_erase) { _, _ ->
+                // Keep the clear operation ordered with samples even if the user leaves.
+                // Do not erase the recent list or claim a new start date on database failure.
+                val app = applicationContext
                 PlayerActivity.musicService?.historyChanged(clear = true)
-                getSharedPreferences("PLAYBACK_PROGRESS", MODE_PRIVATE).edit()
-                    .remove("counterId").remove("counterMs").apply()
-                getSharedPreferences("PLAYBACK_CYCLES", MODE_PRIVATE).edit().clear().apply()
-                prefs.edit().remove("tracks").putLong("since", System.currentTimeMillis()).apply()
                 lifecycleScope.launch {
-                    val success = ListeningHistory.clear(applicationContext)
+                    val success = withContext(NonCancellable) {
+                        val cleared = ListeningHistory.clear(app)
+                        if (cleared) {
+                            app.getSharedPreferences("PLAYBACK_PROGRESS", MODE_PRIVATE).edit()
+                                .remove("counterId").remove("counterMs").apply()
+                            app.getSharedPreferences("PLAYBACK_CYCLES", MODE_PRIVATE).edit().clear().apply()
+                            prefs.edit().remove("tracks").putLong("since", System.currentTimeMillis()).apply()
+                        }
+                        cleared
+                    }
+                    if (isDestroyed || isFinishing) return@launch
                     notice(if (success) R.string.listening_done else R.string.listening_unavailable)
                     render()
                 }
             }.show()
     }
 
-    private fun render() = with(binding) {
+    private fun render(refresh: Boolean = false) = with(binding) {
         query?.cancel()
         paused.isVisible = historyPaused
         intro.isVisible = !statsEnabled
         ranges.isVisible = statsEnabled
         status.isVisible = statsEnabled
-        results.isVisible = false
+        if (!refresh) results.isVisible = false
         if (!statsEnabled) return@with
         val days = when (period.checkedChipId) {
             R.id.today -> 1
@@ -153,6 +175,7 @@ class ListeningActivity : AppCompatActivity() {
         query = lifecycleScope.launch {
             val rows = ListeningHistory.read(applicationContext, days)
             if (rows == null) {
+                results.isVisible = false
                 status.setText(R.string.listening_unavailable)
                 return@launch
             }
@@ -162,6 +185,11 @@ class ListeningActivity : AppCompatActivity() {
             time.text = getString(R.string.listening_duration, seconds / 3600, seconds / 60 % 60, seconds % 60)
             plays.text = summary.plays.toString()
             unique.text = summary.unique.toString()
+            if (refresh && results.isVisible && lastRanking == summary.top.take(10) && lastArtists == summary.artists.take(5)) {
+                return@launch
+            }
+            lastRanking = summary.top.take(10)
+            lastArtists = summary.artists.take(5)
             ranking.removeAllViews()
             empty.isVisible = summary.top.isEmpty()
             val playlist = summary.top.take(10).map { it.track }

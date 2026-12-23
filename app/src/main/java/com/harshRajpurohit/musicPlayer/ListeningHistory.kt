@@ -6,6 +6,8 @@ import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -22,6 +24,8 @@ internal val Context.statsEnabled: Boolean
 internal object ListeningHistory {
     private val io = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val worker = CoroutineScope(SupervisorJob() + io)
+    private val changed = MutableStateFlow(0L)
+    val revision = changed.asStateFlow()
     private var database: SQLiteDatabase? = null
     @Volatile private var writeFailed = false
 
@@ -54,6 +58,8 @@ internal object ListeningHistory {
             } catch (_: RuntimeException) {
                 // Failure to record history must never stop the actual player.
                 writeFailed = true
+            } finally {
+                changed.value++
             }
         }
     }
@@ -65,6 +71,8 @@ internal object ListeningHistory {
                 db(app).delete("daily", "track=?", arrayOf(id))
             } catch (_: RuntimeException) {
                 writeFailed = true
+            } finally {
+                changed.value++
             }
         }
     }
@@ -74,7 +82,7 @@ internal object ListeningHistory {
             db(app).delete("daily", null, null)
             writeFailed = false
             true
-        } catch (_: RuntimeException) { false }
+        } catch (_: RuntimeException) { false } finally { changed.value++ }
     }
 
     suspend fun read(app: Context, days: Int): List<ListeningTotal>? = withContext(io) {

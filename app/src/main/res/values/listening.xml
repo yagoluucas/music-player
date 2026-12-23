@@ -25,7 +25,7 @@
     <string name="listening_resume">Retomar histórico</string>
     <string name="listening_paused">Histórico pausado. As próximas músicas não aparecerão nas estatísticas nem nas recentes.</string>
     <string name="listening_erase">Apagar histórico</string>
-    <string name="listening_confirm">Isso apaga as estatísticas e a lista de músicas recentes neste aparelho. Os arquivos, a fila, os favoritos e as playlists ficam intactos.</string>
+    <string name="listening_confirm">Isso apaga as estatísticas, as músicas recentes e o progresso do aleatório sem repetição neste aparelho. Os arquivos, a fila, os favoritos e as playlists ficam intactos.</string>
     <string name="listening_done">Histórico apagado.</string>
     <string name="listening_since">Registros locais desde %1$s</string>
     <string name="listening_manage">Gerenciar histórico</string>
