@@ -4,6 +4,7 @@ import java.io.File
 import java.time.Duration
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,6 +16,8 @@ import org.robolectric.shadows.ShadowSystemClock
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class UpgradeTest {
+    @After fun closeHistory() = runBlocking { ListeningHistory.closeForTest() }
+
     private val app get() = RuntimeEnvironment.getApplication()
     private val track = Music("3", "A Banda - Uma Canção (Legendado)", "", "A Banda", 120000, "content://media/3", fileSize = 1234)
     private val oldId = "old:Sol%20live.mp3"

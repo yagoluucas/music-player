@@ -2,6 +2,8 @@ package com.harshRajpurohit.musicPlayer
 
 import android.view.View
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -13,6 +15,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LyricsInflateTest {
+    @After fun closeHistory() = runBlocking { ListeningHistory.closeForTest() }
+
     @Test fun listeningOptIn() {
         val controller = Robolectric.buildActivity(ListeningActivity::class.java).setup()
         val a = controller.get()

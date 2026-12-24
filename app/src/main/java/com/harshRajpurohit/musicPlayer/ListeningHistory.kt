@@ -3,6 +3,7 @@ package com.harshRajpurohit.musicPlayer
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.os.SystemClock
+import androidx.annotation.VisibleForTesting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -28,6 +29,15 @@ internal object ListeningHistory {
     val revision = changed.asStateFlow()
     private var database: SQLiteDatabase? = null
     @Volatile private var writeFailed = false
+
+    // Robolectric resets SQLite between test applications. Release the connection
+    // on the writer thread after pending operations and before that reset.
+    @VisibleForTesting
+    internal suspend fun closeForTest() = withContext(io) {
+        database?.close()
+        database = null
+        writeFailed = false
+    }
 
     private fun db(app: Context): SQLiteDatabase = database ?: SQLiteDatabase.openOrCreateDatabase(
         File(app.noBackupFilesDir, "listening.db"), null

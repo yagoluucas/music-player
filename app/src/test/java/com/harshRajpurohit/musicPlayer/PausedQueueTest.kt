@@ -17,7 +17,13 @@ class PausedQueueTest {
     // Robolectric may reuse the same JVM and the app's process-wide SQLite writer
     // across test classes. Do not leak this fixture into the migration tests.
     @After fun clearListeningFixture() {
-        assertTrue(runBlocking { ListeningHistory.clear(RuntimeEnvironment.getApplication()) })
+        runBlocking {
+            try {
+                assertTrue(ListeningHistory.clear(RuntimeEnvironment.getApplication()))
+            } finally {
+                ListeningHistory.closeForTest()
+            }
+        }
     }
 
     @Test fun restoredQueueKeepsTheCounterOnlyUntilASkip() {

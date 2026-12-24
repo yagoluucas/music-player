@@ -169,7 +169,11 @@ internal class LyricsStore(private val client: Lrclib = Lrclib()) {
             val temp = File(file.parentFile, file.name + ".tmp")
             try {
                 temp.writeText(gson.toJson(record))
-                return temp.length() in 1..2_097_152L && temp.renameTo(file)
+                if (temp.length() !in 1..2_097_152L) return false
+                if (temp.renameTo(file)) return true
+                // Some filesystems refuse to rename over an existing destination.
+                // Only discard an unreadable cache entry, never a valid manual choice.
+                return file.isFile && cached(file) == null && file.delete() && temp.renameTo(file)
             } finally {
                 temp.delete()
             }

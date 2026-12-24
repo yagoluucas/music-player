@@ -72,8 +72,10 @@ class LyricsStoreTest {
         val cache = folder.newFile("${song.lyricsKey()}.json")
         cache.writeText("{")
         val store = LyricsStore(Lrclib { Response(it, response) })
-        assertTrue(store.load(folder.root, song) is LyricsResult.Synced)
+        val refreshed = store.load(folder.root, song)
+        assertTrue(refreshed is LyricsResult.Synced)
         assertTrue(cache.readText().contains("syncedLyrics"))
+        assertEquals(refreshed, LyricsStore().load(folder.root, song) { false })
     }
 
     @Test fun distinguishesNetworkFailureAndMissingLyricsAndAvoidsSavingEither() = runBlocking {
